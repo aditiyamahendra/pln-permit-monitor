@@ -90,10 +90,26 @@ def save_json(path: str, data) -> None:
         json.dump(data, f, indent=2, ensure_ascii=False)
 
 def send_telegram(message: str) -> None:
+    import time
     url = f'https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage'
-    resp = requests.post(url, json={'chat_id': TELEGRAM_CHAT_ID, 'text': message, 'parse_mode': 'HTML', 'disable_web_page_preview': True}, timeout=20)
-    if not resp.ok:
-        print(f'Telegram API error ({resp.status_code}): {resp.text}')
+    payload = {
+        'chat_id': TELEGRAM_CHAT_ID,
+        'text': message,
+        'parse_mode': 'HTML',
+        'disable_web_page_preview': True,
+    }
+    for attempt in range(1, 4):
+        try:
+            resp = requests.post(url, json=payload, timeout=20)
+            if resp.ok:
+                return
+            print(f'Telegram API error ({resp.status_code}): {resp.text}', flush=True)
+            if resp.status_code < 500:
+                return
+        except requests.RequestException as e:
+            print(f'Telegram send attempt {attempt}/3 failed: {e}', flush=True)
+        if attempt < 3:
+            time.sleep(attempt * 2)
 
 def esc(text: str) -> str:
     return html.escape(str(text or '-'))
