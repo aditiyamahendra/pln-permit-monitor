@@ -63,5 +63,71 @@
     ],
     "archived": false,
     "last_checked": "2026-12-08T05:09:20.700357+00:00"
+  },
+  "MoRcOl91zXoA5E8Qsgknf": {
+    "id": "MoRcOl91zXoA5E8Qsgknf",
+    "url": "https://hsse.pln.co.id/working_permits/MoRcOl91zXoA5E8Qsgknf",
+    "nomor_formulir": "0182/25002540/XI/2026",
+    "nama_pekerjaan": "PEMASANGAN EXTENSION TRAFO 4",
+    "nama_perusahaan": "PT GUNTUR JAYA MAKMUR",
+    "unit_pelaksana": "UPT Probolinggo",
+    "status": "Done",
+    "tgl_mulai": "2026-11-18 07:00:00",
+    "tgl_selesai": "2026-12-01 17:00:00",
+    "pengawas": "Muhammad Kealvin Al-akbary",
+    "approvals": [
+      {
+        "key": "0:Pengawas Pekerjaan|Muhammad Kealvin Al-akbary",
+        "role": "Pengawas Pekerjaan",
+        "pic": "Muhammad Kealvin Al-akbary",
+        "raw_status": "Approved 2026-11-16 09:41:50",
+        "state": "approved"
+      },
+      {
+        "key": "1:Supervisor K3L|Gita Rosadi TL K3 DAN KAM",
+        "role": "Supervisor K3L",
+        "pic": "Gita Rosadi TL K3 DAN KAM",
+        "raw_status": "Approved 2026-11-16 18:37:50",
+        "state": "approved"
+      },
+      {
+        "key": "2:Direksi Pekerjaan|Christian Henry Philip ASMAN KONS",
+        "role": "Direksi Pekerjaan",
+        "pic": "Christian Henry Philip ASMAN KONS",
+        "raw_status": "Approved 2026-11-16 19:55:01",
+        "state": "approved"
+      },
+      {
+        "key": "3:Management Representatif|Budi Santoso MUP UPT (PROBOLINGGO)",
+        "role": "Management Representatif",
+        "pic": "Budi Santoso MUP UPT (PROBOLINGGO)",
+        "raw_status": "Approved 2026-11-17 21:37:52",
+        "state": "approved"
+      },
+      {
+        "key": "4:Pengawas K3|Muhammad Kealvin Al-akbary",
+        "role": "Pengawas K3",
+        "pic": "Muhammad Kealvin Al-akbary",
+        "raw_status": "",
+        "state": "pending"
+      },
+      {
+        "key": "5:Management Representatif External ULTG Jember|Ekky Yanuar TL JAR TRANS GI (GENTENG)",
+        "role": "Management Representatif External ULTG Jember",
+        "pic": "Ekky Yanuar TL JAR TRANS GI (GENTENG)",
+        "raw_status": "Approved 2026-11-18 10:18:23",
+        "state": "approved"
+      },
+      {
+        "key": "6:Management Representatif External ULTG Jember|Wisnu Fitri MUL ULTG (JEMBER)",
+        "role": "Management Representatif External ULTG Jember",
+        "pic": "Wisnu Fitri MUL ULTG (JEMBER)",
+        "raw_status": "Approved 2026-11-18 07:18:22",
+        "state": "approved"
+      }
+    ],
+    "pinned": true,
+    "archived": true,
+    "last_checked": "2026-12-08T07:22:24.282244+00:00"
   }
 }
