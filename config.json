@@ -33,9 +33,10 @@
     }
   ],
   "pending_wizard": {
-    "step": 2,
+    "step": 3,
     "userId": "1010844849",
     "label": "Adit CR",
-    "expires": 1796724006970
+    "user": "JBM_156",
+    "expires": 1796724026505
   }
 }
