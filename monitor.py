@@ -21,7 +21,7 @@ def resolve_watch_target(page, target: str, config: dict | None = None, state: d
     raw = target.strip()
 
     # 1. Direct URL pasted by user
-    m = _re.search(r"(https?://hsse\.pln\.co\.id/working_permits/\d+|/working_permits/\d+)", raw)
+    m = _re.search(r"(https?://hsse\.pln\.co\.id/working_permits/[A-Za-z0-9_-]+|/working_permits/[A-Za-z0-9_-]+)", raw)
     if m:
         url = m.group(1)
         return url if url.startswith("http") else f"https://hsse.pln.co.id{url}"
