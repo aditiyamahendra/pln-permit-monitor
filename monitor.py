@@ -207,7 +207,7 @@ def discover_candidate_urls(page, config: dict) -> list[str]:
     status_select = page.locator('select[name="status_id"]')
     if status_select.count() > 0:
         status_select.select_option(label="Waiting Approval")
-        page.locator('input[type="submit"]').first.click()
+        page.locator('input[type="submit"][value="Cari"], input[type="submit"]:visible').first.click()
         page.wait_for_load_state("networkidle", timeout=60000)
         page.wait_for_timeout(1500)
 
