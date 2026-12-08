@@ -918,7 +918,7 @@ async def scan_account_worker(
                 pid = extract_permit_id(url)
                 if pid in claimed_owners:
                     continue
-                claimed_owners.add(pid)
+                claimed_owners.setdefault(pid, False)
 
                 existing = state.get(pid)
                 detail = await parse_detail_page(page, url)
