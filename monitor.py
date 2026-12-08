@@ -6,6 +6,97 @@ from datetime import datetime, timedelta, timezone
 import requests
 from playwright.sync_api import sync_playwright
 
+def resolve_watch_target(page, target: str, config: dict | None = None, state: dict | None = None, max_pages: int = 10) -> str | None:
+    import json as _json
+    import re as _re
+    from pathlib import Path as _Path
+
+    if config is None:
+        p_cfg = _Path("config.json")
+        config = _json.loads(p_cfg.read_text(encoding="utf-8")) if p_cfg.exists() else {}
+    if state is None:
+        p_st = _Path("state.json")
+        state = _json.loads(p_st.read_text(encoding="utf-8")) if p_st.exists() else {}
+
+    raw = target.strip()
+
+    # 1. Direct URL pasted by user
+    m = _re.search(r"(https?://hsse\.pln\.co\.id/working_permits/\d+|/working_permits/\d+)", raw)
+    if m:
+        url = m.group(1)
+        return url if url.startswith("http") else f"https://hsse.pln.co.id{url}"
+
+    norm_target = raw.lower()
+    is_form_number = "/" in norm_target  # e.g. 0013/25002540/XII/2026
+
+    # 2. Check existing state.json cache first (instant, zero page loads)
+    for url, info in state.items():
+        if norm_target == str(info.get("nomor_formulir", "")).lower():
+            return url
+        if not is_form_number and norm_target in str(info.get("nama_pekerjaan", "")).lower():
+            return url
+
+    # 3. Open /working_permits and filter by company keyword (searchable in main table)
+    page.goto("https://hsse.pln.co.id/working_permits", wait_until="networkidle")
+
+    company_keywords = [k.lower() for k in config.get("company_keywords", ["guntur jaya makmur"])]
+    search_term = config.get("company_keywords", ["Guntur Jaya Makmur"])[0] if is_form_number else raw
+
+    for sel in [
+        'input[type="search"]',
+        'input[placeholder*="Cari" i]',
+        'input[placeholder*="Search" i]',
+        'input[wire\\:model*="search" i]',
+        'input[wire\\:model\\.live*="search" i]',
+        'input[wire\\:model\\.debounce*="search" i]',
+    ]:
+        box = page.locator(sel).first
+        if box.count() > 0 and box.is_visible():
+            box.fill("")
+            box.fill(search_term)
+            page.wait_for_timeout(2500)
+            break
+
+    candidate_urls = []
+
+    for _ in range(max_pages):
+        rows = page.locator("table tbody tr")
+        for i in range(rows.count()):
+            row = rows.nth(i)
+            row_text = row.inner_text().lower()
+            link = row.locator('a[href*="/working_permits/"]').first
+            if link.count() == 0:
+                continue
+
+            href = link.get_attribute("href") or ""
+            full_url = href if href.startswith("http") else f"https://hsse.pln.co.id{href}"
+
+            # Match job title keywords directly from the main table row
+            if not is_form_number and norm_target in row_text:
+                return full_url
+
+            # Collect unseen company rows when searching by Nomor Formulir
+            if is_form_number and any(k in row_text for k in company_keywords):
+                if full_url not in state and full_url not in candidate_urls:
+                    candidate_urls.append(full_url)
+
+        next_btn = page.locator('a[rel="next"], button[wire\\:click*="nextPage"]').first
+        if next_btn.count() > 0 and next_btn.is_enabled():
+            next_btn.click()
+            page.wait_for_timeout(2000)
+        else:
+            break
+
+    # 4. Inspect Detail Table #0 on company candidate permits until Nomor Formulir matches
+    for url in candidate_urls:
+        page.goto(url, wait_until="networkidle")
+        detail_text = page.locator("table").first.inner_text().lower()
+        if norm_target in detail_text:
+            return url
+
+    return None
+
+
 PORTAL_USER = os.environ["PORTAL_USER"]
 PORTAL_PASS = os.environ["PORTAL_PASS"]
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
@@ -342,7 +433,8 @@ def discover_candidate_urls(page, config: dict) -> list[str]:
 
 
 def handle_watch_command(page, config: dict, state: dict, target: str) -> bool:
-    detail = find_permit_by_target(page, target, config)
+    matched_url = resolve_watch_target(page, target, config, state)
+    detail = find_permit_by_target(page, matched_url, config) if matched_url else None
     if not detail:
         send_telegram(
             f"❌ Could not find permit <code>{esc(target)}</code> in recent pages.\n"
