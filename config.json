@@ -13,5 +13,23 @@
   "lookback_days": 14,
   "max_scan_pages": 25,
   "watch_urls": [],
-  "max_concurrent_accounts": 4
+  "max_concurrent_accounts": 4,
+  "accounts_meta": [
+    {
+      "label": "Aditiya",
+      "user": "JBM_233"
+    },
+    {
+      "label": "Yazid",
+      "user": "JBM_754"
+    },
+    {
+      "label": "Faqih",
+      "user": "JBM_753"
+    },
+    {
+      "label": "Kealvin",
+      "user": "JBM_234"
+    }
+  ]
 }

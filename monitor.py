@@ -285,15 +285,19 @@ def get_portal_accounts(config: dict | None = None) -> list[dict]:
     elif PORTAL_USER and PORTAL_PASS:
         _ingest([{"label": PORTAL_USER, "user": PORTAL_USER, "pass": PORTAL_PASS}])
 
-    # 2. Override/replace with Telegram-managed encrypted_accounts if configured in config.json
+    # 2. Merge Telegram-managed encrypted_accounts from config.json
     if cfg.get("encrypted_accounts"):
         tg_accounts = decrypt_config_accounts(cfg["encrypted_accounts"], TELEGRAM_TOKEN)
-        merged.clear()
         _ingest(tg_accounts)
 
-    accounts = list(merged.values())
+    # 3. Filter out any accounts removed via Telegram
+    disabled = {str(x).strip().lower() for x in cfg.get("disabled_accounts", [])}
+    accounts = [
+        acc for acc in merged.values()
+        if acc["label"].lower() not in disabled and acc["user"].lower() not in disabled
+    ]
     if not accounts:
-        raise RuntimeError("No portal credentials configured.")
+        raise RuntimeError("No active portal credentials configured.")
     return accounts
 
 
