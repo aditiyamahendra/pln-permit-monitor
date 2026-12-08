@@ -585,14 +585,20 @@ def evaluate_permit_update(
     is_initial_baseline: bool,
     account_label: str = "",
     pengawas: str = "",
+    is_creator: bool = False,
 ) -> tuple[dict, bool, list[str]]:
-    resolved_label = account_label or (existing.get("account_label", "") if existing else "")
+    prev_creator = bool(existing.get("is_creator", False)) if existing else False
+    if existing and existing.get("account_label") and not is_creator and prev_creator:
+        resolved_label = existing.get("account_label", "")
+    else:
+        resolved_label = account_label or (existing.get("account_label", "") if existing else "")
     resolved_pengawas = pengawas or (existing.get("pengawas", "") if existing else "")
 
     enriched = {
         **detail,
         "account_label": resolved_label,
         "pengawas": resolved_pengawas,
+        "is_creator": is_creator or prev_creator,
     }
 
     prev_approvals = (
@@ -662,7 +668,7 @@ async def scan_account_worker(
     config: dict,
     state: dict,
     is_initial_baseline: bool,
-    claimed_pids: set[str],
+    claimed_owners: dict[str, bool],
 ) -> tuple[bool, list[str]]:
     lookback_days = int(config.get("lookback_days", 14))
     local_changed = False
@@ -686,9 +692,10 @@ async def scan_account_worker(
                 pid = extract_permit_id(item["href"])
                 if is_terminal_status(item["status"]) and (pid not in state or state[pid].get("archived", False)):
                     continue
-                if pid in claimed_pids:
+                is_creator = bool(item.get("is_creator", False))
+                if pid in claimed_owners and (claimed_owners[pid] or not is_creator):
                     continue
-                claimed_pids.add(pid)
+                claimed_owners[pid] = is_creator
 
                 existing = state.get(pid)
                 detail = await parse_detail_page(page, item["href"])
@@ -698,6 +705,7 @@ async def scan_account_worker(
                     is_initial_baseline,
                     account_label=acc["label"],
                     pengawas=item.get("pengawas", ""),
+                    is_creator=is_creator,
                 )
                 state[pid] = updated_entry
                 if changed:
@@ -731,7 +739,7 @@ async def async_main() -> None:
     is_initial_baseline = len(state) == 0
     state_changed = False
     notifications = []
-    claimed_pids: set[str] = set()
+    claimed_owners: dict[str, bool] = set()
 
     async with async_playwright() as p:
         try:
@@ -762,10 +770,10 @@ async def async_main() -> None:
         # Check any leftover watch_urls or active state entries not seen on personal routes
         leftover_urls = []
         for url in config.get("watch_urls", []):
-            if url and extract_permit_id(url) not in claimed_pids and url not in leftover_urls:
+            if url and extract_permit_id(url) not in claimed_owners and url not in leftover_urls:
                 leftover_urls.append(url)
         for pid, entry in state.items():
-            if not entry.get("archived", False) and pid not in claimed_pids and entry.get("url"):
+            if not entry.get("archived", False) and pid not in claimed_owners and entry.get("url"):
                 if entry["url"] not in leftover_urls:
                     leftover_urls.append(entry["url"])
 
@@ -776,9 +784,9 @@ async def async_main() -> None:
                 await login_portal(page, accounts[0]["user"], accounts[0]["pass"])
                 for url in leftover_urls:
                     pid = extract_permit_id(url)
-                    if pid in claimed_pids:
+                    if pid in claimed_owners:
                         continue
-                    claimed_pids.add(pid)
+                    claimed_owners[pid] = False
                     existing = state.get(pid)
                     detail = await parse_detail_page(page, url)
                     updated_entry, changed, notes = evaluate_permit_update(detail, existing, is_initial_baseline)
@@ -870,7 +878,7 @@ async def scan_account_worker(
     config: dict,
     state: dict,
     is_initial_baseline: bool,
-    claimed_pids: set[str],
+    claimed_owners: dict[str, bool],
 ) -> tuple[bool, list[str]]:
     lookback_days = int(config.get("lookback_days", 14))
     local_changed = False
@@ -992,7 +1000,7 @@ async def async_main() -> None:
     is_initial_baseline = len(state) == 0
     state_changed = False
     notifications = []
-    claimed_pids: set[str] = set()
+    claimed_owners: dict[str, bool] = set()
 
     async with async_playwright() as p:
         try:

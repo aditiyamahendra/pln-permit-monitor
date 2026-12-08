@@ -34,7 +34,7 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           EVENT_NAME: ${{ github.event_name }}
-          CMD_NAME: ${{ github.event.client_payload.command }}
+          CMD_NAME: ${{ github.event.client_payload.cmd || github.event.client_payload.command }}
           CMD_TARGET: ${{ github.event.client_payload.target }}
         run: python monitor.py
 
