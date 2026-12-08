@@ -228,6 +228,41 @@ def decrypt_config_accounts(token_str: str, secret: str) -> list[dict]:
     return json.loads(plain.decode("utf-8"))
 
 
+def decrypt_config_accounts(token_str: str, secret: str) -> list[dict]:
+    import base64
+    import hashlib
+    import hmac
+
+    if not token_str or not token_str.startswith("v1:") or not secret:
+        return []
+    raw = base64.b64decode(token_str[3:])
+    if len(raw) < 48:
+        return []
+
+    enc_key = hashlib.sha256(f"enc:{secret.strip()}".encode("utf-8")).digest()
+    mac_key = hashlib.sha256(f"mac:{secret.strip()}".encode("utf-8")).digest()
+
+    nonce = raw[:16]
+    cipher = raw[16:-32]
+    tag = raw[-32:]
+    expected_tag = hmac.new(mac_key, nonce + cipher, hashlib.sha256).digest()
+    if not hmac.compare_digest(tag, expected_tag):
+        raise RuntimeError("Invalid MAC on config.json encrypted_accounts")
+
+    plain = bytearray(len(cipher))
+    offset = 0
+    counter = 0
+    while offset < len(cipher):
+        ks = hmac.new(enc_key, nonce + counter.to_bytes(4, "big"), hashlib.sha256).digest()
+        take = min(32, len(cipher) - offset)
+        for i in range(take):
+            plain[offset + i] = cipher[offset + i] ^ ks[i]
+        offset += take
+        counter += 1
+
+    return json.loads(plain.decode("utf-8"))
+
+
 def get_portal_accounts(config: dict | None = None) -> list[dict]:
     cfg = config if config is not None else load_json(CONFIG_FILE, {})
     merged: dict[str, dict] = {}
@@ -940,7 +975,14 @@ async def scan_account_worker(
 async def async_main() -> None:
     config = load_json(CONFIG_FILE, {})
     state = load_json(STATE_FILE, {})
-    accounts = get_portal_accounts()
+    accounts = get_portal_accounts(config)
+    if EVENT_NAME == "repository_dispatch" and CMD_NAME == "check_user" and CMD_TARGET:
+        target_lbl = CMD_TARGET.strip().lower()
+        filtered = [a for a in accounts if a["label"].lower() == target_lbl or a["user"].lower() == target_lbl]
+        if not filtered:
+            send_telegram(f"❌ User <code>{esc(CMD_TARGET)}</code> not found in configured accounts.")
+            return
+        accounts = filtered
     lookback_days = int(config.get("lookback_days", 14))
     max_conc = int(config.get("max_concurrent_accounts", 4))
     is_initial_baseline = len(state) == 0
