@@ -31,5 +31,10 @@
       "label": "Kealvin",
       "user": "JBM_234"
     }
-  ]
+  ],
+  "pending_wizard": {
+    "step": 1,
+    "userId": "1010844849",
+    "expires": 1796723996866
+  }
 }
