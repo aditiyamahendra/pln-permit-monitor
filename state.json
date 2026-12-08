@@ -65,7 +65,7 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-08T10:58:01.193627+00:00"
+    "last_checked": "2026-12-08T12:24:49.667001+00:00"
   },
   "-iCfcllSew0SjJvHH-SMQ": {
     "id": "-iCfcllSew0SjJvHH-SMQ",
@@ -133,7 +133,7 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-08T10:58:04.330331+00:00"
+    "last_checked": "2026-12-08T12:24:49.294484+00:00"
   },
   "FBuM5qPpEkGaSno4fZkcM": {
     "id": "FBuM5qPpEkGaSno4fZkcM",
@@ -197,11 +197,11 @@
         "state": "approved"
       }
     ],
-    "account_label": "Adit CR",
+    "account_label": "Faqih",
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-08T10:57:46.545181+00:00"
+    "last_checked": "2026-12-08T12:24:52.937277+00:00"
   },
   "tAw8bnqaddKotGHkvmVn-": {
     "id": "tAw8bnqaddKotGHkvmVn-",
@@ -269,7 +269,7 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-08T10:58:07.609432+00:00"
+    "last_checked": "2026-12-08T12:24:53.089751+00:00"
   },
   "elog7OH-p1bn6f4P0ceOU": {
     "id": "elog7OH-p1bn6f4P0ceOU",
@@ -337,7 +337,7 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-08T10:58:10.809842+00:00"
+    "last_checked": "2026-12-08T12:24:52.543664+00:00"
   },
   "gUBzvNBgachzIzZeLJUPy": {
     "id": "gUBzvNBgachzIzZeLJUPy",
@@ -401,10 +401,10 @@
         "state": "approved"
       }
     ],
-    "account_label": "Adit CR",
+    "account_label": "Faqih",
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-08T10:57:49.756144+00:00"
+    "last_checked": "2026-12-08T12:24:56.098948+00:00"
   }
 }
