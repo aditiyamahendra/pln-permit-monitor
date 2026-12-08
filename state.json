@@ -1,1 +1,67 @@
-{}
+{
+  "-iCfcllSew0SjJvHH-SMQ": {
+    "id": "-iCfcllSew0SjJvHH-SMQ",
+    "url": "https://hsse.pln.co.id/working_permits/-iCfcllSew0SjJvHH-SMQ",
+    "nomor_formulir": "0032/25002540/XII/2026",
+    "nama_pekerjaan": "PEMASANGAN EXTENSION TRAFO 4",
+    "nama_perusahaan": "PT GUNTUR JAYA MAKMUR",
+    "unit_pelaksana": "UPT Probolinggo",
+    "status": "Waiting Approval",
+    "tgl_mulai": "2026-12-16 07:00:00",
+    "tgl_selesai": "2026-12-23 17:00:00",
+    "pengawas": "Muhammad Kealvin Al-akbary",
+    "approvals": [
+      {
+        "key": "0:Pengawas Pekerjaan|Muhammad Kealvin Al-akbary",
+        "role": "Pengawas Pekerjaan",
+        "pic": "Muhammad Kealvin Al-akbary",
+        "raw_status": "Approved 2026-12-04 09:00:42",
+        "state": "approved"
+      },
+      {
+        "key": "1:Supervisor K3L|Gita Rosadi TL K3 DAN KAM",
+        "role": "Supervisor K3L",
+        "pic": "Gita Rosadi TL K3 DAN KAM",
+        "raw_status": "Approved 2026-12-07 13:46:46",
+        "state": "approved"
+      },
+      {
+        "key": "2:Direksi Pekerjaan|Christian Henry Philip ASMAN KONS",
+        "role": "Direksi Pekerjaan",
+        "pic": "Christian Henry Philip ASMAN KONS",
+        "raw_status": "Waiting Approval",
+        "state": "pending"
+      },
+      {
+        "key": "3:Management Representatif|Budi Santoso MUP UPT (PROBOLINGGO)",
+        "role": "Management Representatif",
+        "pic": "Budi Santoso MUP UPT (PROBOLINGGO)",
+        "raw_status": "Waiting Approval",
+        "state": "pending"
+      },
+      {
+        "key": "4:Pengawas K3|Muhammad Kealvin Al-akbary",
+        "role": "Pengawas K3",
+        "pic": "Muhammad Kealvin Al-akbary",
+        "raw_status": "",
+        "state": "pending"
+      },
+      {
+        "key": "5:Management Representatif External ULTG Jember|Ekky Yanuar TL JAR TRANS GI (GENTENG)",
+        "role": "Management Representatif External ULTG Jember",
+        "pic": "Ekky Yanuar TL JAR TRANS GI (GENTENG)",
+        "raw_status": "Waiting Approval",
+        "state": "pending"
+      },
+      {
+        "key": "6:Management Representatif External ULTG Jember|Wisnu Fitri MUL ULTG (JEMBER)",
+        "role": "Management Representatif External ULTG Jember",
+        "pic": "Wisnu Fitri MUL ULTG (JEMBER)",
+        "raw_status": "Waiting Approval",
+        "state": "pending"
+      }
+    ],
+    "archived": false,
+    "last_checked": "2026-12-08T04:59:55.630626+00:00"
+  }
+}
