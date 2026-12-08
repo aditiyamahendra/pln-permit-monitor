@@ -2,7 +2,9 @@ name: Monitor Working Permits
 
 on:
   schedule:
-    - cron: "*/60 0-14 * * *"
+    - cron: "*/20 0-14 * * *"
+  repository_dispatch:
+    types: [telegram_command]
   workflow_dispatch:
 
 permissions:
@@ -30,6 +32,9 @@ jobs:
           PORTAL_PASS: ${{ secrets.PORTAL_PASS }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EVENT_NAME: ${{ github.event_name }}
+          CMD_NAME: ${{ github.event.client_payload.command }}
+          CMD_TARGET: ${{ github.event.client_payload.target }}
         run: python monitor.py
 
       - name: Commit updated state.json

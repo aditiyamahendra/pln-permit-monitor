@@ -11,6 +11,10 @@ PORTAL_PASS = os.environ["PORTAL_PASS"]
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 TELEGRAM_CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 
+EVENT_NAME = os.environ.get("EVENT_NAME", "schedule")
+CMD_NAME = os.environ.get("CMD_NAME", "").strip().lower()
+CMD_TARGET = os.environ.get("CMD_TARGET", "").strip()
+
 BASE_URL = "https://hsse.pln.co.id"
 PERMITS_URL = f"{BASE_URL}/working_permits"
 CONFIG_FILE = "config.json"
@@ -60,6 +64,19 @@ def extract_permit_id(url: str) -> str:
     return url.rstrip("/").split("/")[-1]
 
 
+def login_portal(page) -> None:
+    page.goto(BASE_URL, wait_until="networkidle", timeout=60000)
+    page.locator('input[name="username"]').fill(PORTAL_USER)
+    page.locator('input[name="password"]').fill(PORTAL_PASS)
+    page.locator('button[type="submit"]').first.click()
+    page.wait_for_load_state("networkidle", timeout=60000)
+
+    swal_btn = page.locator("button.swal2-confirm").first
+    if swal_btn.is_visible():
+        swal_btn.click()
+        page.wait_for_timeout(500)
+
+
 def parse_detail_page(page, url: str) -> dict:
     page.goto(url, wait_until="networkidle", timeout=60000)
     page.wait_for_timeout(1200)
@@ -82,7 +99,6 @@ def parse_detail_page(page, url: str) -> dict:
     approvals = []
     if len(tables) >= 2:
         for idx, row in enumerate(tables[1]):
-            # Approval rows have 3 columns: [Role, PIC Name, Status/Timestamp]
             if len(row) >= 3:
                 role, pic, raw_status = row[0], row[1], row[2]
                 lower_st = raw_status.lower()
@@ -132,13 +148,14 @@ def format_checklist(approvals: list[dict]) -> str:
     return "\n".join(lines) if lines else "<i>No approval stages listed</i>"
 
 
-def build_new_permit_msg(detail: dict) -> str:
+def build_new_permit_msg(detail: dict, header: str = "🆕 <b>New Working Permit Submitted</b>") -> str:
     return (
-        f"🆕 <b>New Working Permit Submitted</b>\n"
+        f"{header}\n"
         f"<b>No. Form:</b> <code>{esc(detail['nomor_formulir'])}</code>\n"
         f"<b>Pekerjaan:</b> {esc(detail['nama_pekerjaan'])}\n"
         f"<b>Perusahaan:</b> {esc(detail['nama_perusahaan'])}\n"
         f"<b>Unit:</b> {esc(detail['unit_pelaksana'])}\n"
+        f"<b>Status:</b> <code>{esc(detail['status'])}</code>\n"
         f"<b>Jadwal:</b> {esc(detail['tgl_mulai'])} s/d {esc(detail['tgl_selesai'])}\n\n"
         f"<b>Approval Status:</b>\n{format_checklist(detail['approvals'])}\n\n"
         f"🔗 <a href=\"{esc(detail['url'])}\">Buka Detail Permit</a>"
@@ -193,6 +210,86 @@ def build_rejected_msg(detail: dict, rejected_items: list[dict]) -> str:
     )
 
 
+def is_terminal_status(status: str) -> bool:
+    s = (status or "").strip().lower()
+    return s in {"approved", "in progress", "done", "canceled", "cancelled"}
+
+
+def read_table_rows(page) -> list[dict]:
+    return page.eval_on_selector_all(
+        "table >> nth=0 >> tbody tr",
+        """trs => trs.map(tr => {
+            const tds = Array.from(tr.querySelectorAll('td'));
+            const link = tr.querySelector('a[href*="/working_permits/"]');
+            return {
+                tanggal: tds[2] ? tds[2].innerText.trim() : '',
+                pengawas: tds[3] ? tds[3].innerText.trim() : '',
+                href: link ? link.href : ''
+            };
+        })""",
+    )
+
+
+def find_permit_by_target(page, target: str, config: dict) -> dict | None:
+    target_norm = target.strip().lower()
+
+    # Case 1: Full URL passed directly
+    if "/working_permits/" in target_norm:
+        url = target.strip()
+        if not url.startswith("http"):
+            url = f"{BASE_URL}/{url.lstrip('/')}"
+        return parse_detail_page(page, url)
+
+    # Case 2: Form number (e.g. 0032/25002540/XII/2026)
+    # 2A: Try searching directly via q box first
+    page.goto(PERMITS_URL, wait_until="networkidle", timeout=60000)
+    q_input = page.locator('input[name="q"]').first
+    if q_input.count() > 0:
+        q_input.fill(target.strip())
+        page.locator('input[type="submit"][value="Cari"], input[type="submit"]:visible').first.click()
+        page.wait_for_load_state("networkidle", timeout=60000)
+        page.wait_for_timeout(1200)
+
+        for r in read_table_rows(page)[:10]:
+            if r["href"]:
+                detail = parse_detail_page(page, r["href"])
+                if detail["nomor_formulir"].strip().lower() == target_norm:
+                    return detail
+
+    # 2B: Fallback scan across all statuses filtered by company/supervisors
+    match_terms = config.get("supervisors", []) + config.get("company_keywords", [])
+    max_watch_pages = int(config.get("max_watch_scan_pages", 40))
+
+    page.goto(PERMITS_URL, wait_until="networkidle", timeout=60000)
+    candidate_urls = []
+    seen = set()
+
+    for _ in range(max_watch_pages):
+        rows = read_table_rows(page)
+        if not rows:
+            break
+
+        for r in rows:
+            if r["href"] and r["href"] not in seen and matches_any(r["pengawas"], match_terms):
+                seen.add(r["href"])
+                candidate_urls.append(r["href"])
+
+        next_link = page.locator(".pagination a[rel='next'], .pagination a:has-text('›')").first
+        if next_link.count() == 0 or not next_link.is_visible():
+            break
+        next_link.click()
+        page.wait_for_load_state("networkidle", timeout=60000)
+        page.wait_for_timeout(1000)
+
+    print(f"/watch fallback scanning {len(candidate_urls)} company candidate(s)...")
+    for url in candidate_urls:
+        detail = parse_detail_page(page, url)
+        if detail["nomor_formulir"].strip().lower() == target_norm:
+            return detail
+
+    return None
+
+
 def discover_candidate_urls(page, config: dict) -> list[str]:
     supervisors = config.get("supervisors", [])
     company_keywords = config.get("company_keywords", [])
@@ -203,7 +300,6 @@ def discover_candidate_urls(page, config: dict) -> list[str]:
 
     page.goto(PERMITS_URL, wait_until="networkidle", timeout=60000)
 
-    # Filter by Status = Waiting Approval across all regions
     status_select = page.locator('select[name="status_id"]')
     if status_select.count() > 0:
         status_select.select_option(label="Waiting Approval")
@@ -215,19 +311,7 @@ def discover_candidate_urls(page, config: dict) -> list[str]:
     seen = set()
 
     for page_num in range(1, max_pages + 1):
-        rows = page.eval_on_selector_all(
-            "table >> nth=0 >> tbody tr",
-            """trs => trs.map(tr => {
-                const tds = Array.from(tr.querySelectorAll('td'));
-                const link = tr.querySelector('a[href*="/working_permits/"]');
-                return {
-                    tanggal: tds[2] ? tds[2].innerText.trim() : '',
-                    pengawas: tds[3] ? tds[3].innerText.trim() : '',
-                    href: link ? link.href : ''
-                };
-            })""",
-        )
-
+        rows = read_table_rows(page)
         if not rows:
             break
 
@@ -257,9 +341,31 @@ def discover_candidate_urls(page, config: dict) -> list[str]:
     return found_urls
 
 
-def is_terminal_status(status: str) -> bool:
-    s = (status or "").strip().lower()
-    return s in {"approved", "in progress", "done", "canceled", "cancelled"}
+def handle_watch_command(page, config: dict, state: dict, target: str) -> bool:
+    detail = find_permit_by_target(page, target, config)
+    if not detail:
+        send_telegram(
+            f"❌ Could not find permit <code>{esc(target)}</code> in recent pages.\n"
+            f"Try sending the full URL instead: <code>/watch https://hsse.pln.co.id/working_permits/...</code>"
+        )
+        return False
+
+    pid = detail["id"]
+    terminal = is_terminal_status(detail["status"])
+    state[pid] = {
+        **detail,
+        "pinned": True,
+        "archived": terminal,
+        "last_checked": datetime.now(timezone.utc).isoformat(),
+    }
+
+    header = (
+        "📌 <b>Permit Found &amp; Saved</b> (already finalized)"
+        if terminal
+        else "📌 <b>Now Watching Working Permit</b>"
+    )
+    send_telegram(build_new_permit_msg(detail, header=header))
+    return True
 
 
 def main() -> None:
@@ -276,19 +382,18 @@ def main() -> None:
         context = browser.new_context(viewport={"width": 1366, "height": 768})
         page = context.new_page()
 
-        # 1. Login
-        page.goto(BASE_URL, wait_until="networkidle", timeout=60000)
-        page.locator('input[name="username"]').fill(PORTAL_USER)
-        page.locator('input[name="password"]').fill(PORTAL_PASS)
-        page.locator('button[type="submit"]').first.click()
-        page.wait_for_load_state("networkidle", timeout=60000)
+        login_portal(page)
 
-        swal_btn = page.locator("button.swal2-confirm").first
-        if swal_btn.is_visible():
-            swal_btn.click()
-            page.wait_for_timeout(500)
+        # Handle /watch command directly if triggered via Telegram
+        if EVENT_NAME == "repository_dispatch" and CMD_NAME == "watch" and CMD_TARGET:
+            print(f"Running /watch lookup for: {CMD_TARGET}")
+            state_changed = handle_watch_command(page, config, state, CMD_TARGET)
+            browser.close()
+            if state_changed:
+                save_json(STATE_FILE, state)
+            return
 
-        # 2. Discover new company permits + combine with active tracked permits
+        # Standard discovery + active tracking (runs on schedule, manual dispatch, or /check)
         candidate_urls = discover_candidate_urls(page, config)
         for url in config.get("watch_urls", []):
             if url and url not in candidate_urls:
@@ -301,14 +406,12 @@ def main() -> None:
 
         print(f"Checking {len(urls_to_check)} candidate/active permit(s)...")
 
-        # 3. Inspect each permit detail page and compute state diffs
         for url in urls_to_check:
             pid = extract_permit_id(url)
             existing = state.get(pid)
 
             detail = parse_detail_page(page, url)
 
-            # Confirm company ownership on new discoveries
             if existing is None and company_keywords:
                 if not matches_any(detail["nama_perusahaan"], company_keywords):
                     print(f"Skipping {pid}: Nama Perusahaan '{detail['nama_perusahaan']}' did not match.")
@@ -337,12 +440,10 @@ def main() -> None:
             prev_status_lower = prev_status.strip().lower()
 
             if existing is None:
-                # Newly discovered permit
                 if not is_initial_baseline and not terminal:
                     notifications.append(build_new_permit_msg(detail))
                 state_changed = True
             else:
-                # Existing tracked permit
                 if terminal and not is_terminal_status(prev_status):
                     if status_lower in {"approved", "in progress", "done"}:
                         notifications.append(build_complete_msg(detail))
@@ -361,6 +462,7 @@ def main() -> None:
 
             state[pid] = {
                 **detail,
+                "pinned": existing.get("pinned", False) if existing else False,
                 "archived": terminal,
                 "last_checked": datetime.now(timezone.utc).isoformat(),
             }
@@ -377,6 +479,13 @@ def main() -> None:
         for msg in notifications:
             send_telegram(msg)
         print(f"Sent {len(notifications)} Telegram notification(s).")
+
+        if EVENT_NAME == "repository_dispatch" and CMD_NAME == "check" and not notifications:
+            active_count = sum(1 for p in state.values() if not p.get("archived", False))
+            send_telegram(
+                f"✅ <b>Live Check Complete</b>\n"
+                f"No new approval changes across <b>{active_count}</b> active permit(s)."
+            )
 
 
 if __name__ == "__main__":
