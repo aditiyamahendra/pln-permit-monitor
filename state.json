@@ -16,28 +16,28 @@
         "role": "Pengawas Pekerjaan",
         "pic": "Yazid Firmansyah",
         "raw_status": "Approved 2026-12-03 11:47:48",
-        "state": "approved"
+        "state": "pending"
       },
       {
         "key": "1:Supervisor K3L|Aria Widya Perdana TL K3 DAN KAM",
         "role": "Supervisor K3L",
         "pic": "Aria Widya Perdana TL K3 DAN KAM",
         "raw_status": "Approved 2026-12-03 16:34:47",
-        "state": "approved"
+        "state": "pending"
       },
       {
         "key": "2:Direksi Pekerjaan|Galih Widi Pradipta ASMAN KONS",
         "role": "Direksi Pekerjaan",
         "pic": "Galih Widi Pradipta ASMAN KONS",
         "raw_status": "Approved 2026-12-03 17:54:55",
-        "state": "approved"
+        "state": "pending"
       },
       {
         "key": "3:Management Representatif|Ikhsan MUP UPT (MADIUN)",
         "role": "Management Representatif",
         "pic": "Ikhsan MUP UPT (MADIUN)",
         "raw_status": "Approved 2026-12-03 18:24:31",
-        "state": "approved"
+        "state": "pending"
       },
       {
         "key": "4:Pengawas K3|Yazid Firmansyah",
@@ -51,14 +51,14 @@
         "role": "Management Representatif External ULTG Madiun",
         "pic": "Ari Suprayitno MUL ULTG (MADIUN)",
         "raw_status": "Approved 2026-12-04 14:41:47",
-        "state": "approved"
+        "state": "pending"
       },
       {
         "key": "6:Management Representatif External ULTG Madiun|Nicho Setya TL JAR TRANS GI (NGANJUK DAN NGANJUK II)",
         "role": "Management Representatif External ULTG Madiun",
         "pic": "Nicho Setya TL JAR TRANS GI (NGANJUK DAN NGANJUK II)",
         "raw_status": "Approved 2026-12-04 14:00:38",
-        "state": "approved"
+        "state": "pending"
       }
     ],
     "account_label": "Yazid",
