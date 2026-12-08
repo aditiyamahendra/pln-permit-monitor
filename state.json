@@ -23,7 +23,7 @@
         "role": "Supervisor K3L",
         "pic": "Gita Rosadi TL K3 DAN KAM",
         "raw_status": "Approved 2026-12-07 13:46:46",
-        "state": "pending"
+        "state": "approved"
       },
       {
         "key": "2:Direksi Pekerjaan|Christian Henry Philip ASMAN KONS",
@@ -62,6 +62,6 @@
       }
     ],
     "archived": false,
-    "last_checked": "2026-12-08T04:59:55.630626+00:00"
+    "last_checked": "2026-12-08T05:09:20.700357+00:00"
   }
 }
