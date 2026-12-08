@@ -739,7 +739,7 @@ async def async_main() -> None:
     is_initial_baseline = len(state) == 0
     state_changed = False
     notifications = []
-    claimed_owners: dict[str, bool] = set()
+    claimed_owners: dict[str, bool] = {}
 
     async with async_playwright() as p:
         try:
@@ -1000,7 +1000,7 @@ async def async_main() -> None:
     is_initial_baseline = len(state) == 0
     state_changed = False
     notifications = []
-    claimed_owners: dict[str, bool] = set()
+    claimed_owners: dict[str, bool] = {}
 
     async with async_playwright() as p:
         try:
