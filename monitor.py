@@ -155,6 +155,15 @@ def format_checklist(approvals: list[dict]) -> str:
             lines.append(f'⏳ {role} — <i>Pending</i>')
     return '\n'.join(lines) if lines else '<i>No approval stages listed</i>'
 
+def format_owner_line(detail: dict) -> str:
+    acc_label = str(detail.get("account_label") or "").strip()
+    pengawas = str(detail.get("pengawas") or "").strip()
+    if acc_label and pengawas and acc_label.lower() not in pengawas.lower():
+        return f"<b>Akun / Pengawas:</b> {esc(acc_label)} ({esc(pengawas)})\n"
+    owner = acc_label or pengawas
+    return f"<b>Akun / Pengawas:</b> {esc(owner)}\n" if owner else ""
+
+
 def build_new_permit_msg(detail: dict, header: str='🆕 <b>New Working Permit Submitted</b>') -> str:
     return f'''{header}\n<b>No. Form:</b> <code>{esc(detail['nomor_formulir'])}</code>\n<b>Pekerjaan:</b> {esc(detail['nama_pekerjaan'])}\n<b>Perusahaan:</b> {esc(detail['nama_perusahaan'])}\n<b>Unit:</b> {esc(detail['unit_pelaksana'])}\n<b>Status:</b> <code>{esc(detail['status'])}</code>\n<b>Jadwal:</b> {esc(detail['tgl_mulai'])} s/d {esc(detail['tgl_selesai'])}\n\n<b>Approval Status:</b>\n{format_checklist(detail['approvals'])}\n\n🔗 <a href="{esc(detail['url'])}">Buka Detail Permit</a>'''
 
@@ -184,25 +193,72 @@ PERSONAL_ROUTES = [
 ]
 
 
-def get_portal_accounts() -> list[dict]:
-    raw_accounts = os.environ.get("PORTAL_ACCOUNTS", "").strip()
-    if not raw_accounts and os.path.exists("accounts.local.json"):
-        with open("accounts.local.json", "r", encoding="utf-8") as f:
-            raw_accounts = f.read().strip()
+def decrypt_config_accounts(token_str: str, secret: str) -> list[dict]:
+    import base64
+    import hashlib
+    import hmac
 
-    accounts = []
-    if raw_accounts:
-        parsed = json.loads(raw_accounts)
-        for idx, item in enumerate(parsed, 1):
+    if not token_str or not token_str.startswith("v1:") or not secret:
+        return []
+    raw = base64.b64decode(token_str[3:])
+    if len(raw) < 48:
+        return []
+
+    enc_key = hashlib.sha256(f"enc:{secret.strip()}".encode("utf-8")).digest()
+    mac_key = hashlib.sha256(f"mac:{secret.strip()}".encode("utf-8")).digest()
+
+    nonce = raw[:16]
+    cipher = raw[16:-32]
+    tag = raw[-32:]
+    expected_tag = hmac.new(mac_key, nonce + cipher, hashlib.sha256).digest()
+    if not hmac.compare_digest(tag, expected_tag):
+        raise RuntimeError("Invalid MAC on config.json encrypted_accounts")
+
+    plain = bytearray(len(cipher))
+    offset = 0
+    counter = 0
+    while offset < len(cipher):
+        ks = hmac.new(enc_key, nonce + counter.to_bytes(4, "big"), hashlib.sha256).digest()
+        take = min(32, len(cipher) - offset)
+        for i in range(take):
+            plain[offset + i] = cipher[offset + i] ^ ks[i]
+        offset += take
+        counter += 1
+
+    return json.loads(plain.decode("utf-8"))
+
+
+def get_portal_accounts(config: dict | None = None) -> list[dict]:
+    cfg = config if config is not None else load_json(CONFIG_FILE, {})
+    merged: dict[str, dict] = {}
+
+    def _ingest(items: list[dict]):
+        for idx, item in enumerate(items, 1):
             u = str(item.get("user", "")).strip()
             p = str(item.get("pass", "")).strip()
             label = str(item.get("label") or u or f"Account #{idx}").strip()
             if u and p:
-                accounts.append({"label": label, "user": u, "pass": p})
-    if not accounts and PORTAL_USER and PORTAL_PASS:
-        accounts.append({"label": PORTAL_USER, "user": PORTAL_USER, "pass": PORTAL_PASS})
+                merged[label.lower()] = {"label": label, "user": u, "pass": p}
+
+    # 1. Base accounts from PORTAL_ACCOUNTS env or accounts.local.json
+    raw_accounts = os.environ.get("PORTAL_ACCOUNTS", "").strip()
+    if not raw_accounts and os.path.exists("accounts.local.json"):
+        with open("accounts.local.json", "r", encoding="utf-8") as f:
+            raw_accounts = f.read().strip()
+    if raw_accounts:
+        _ingest(json.loads(raw_accounts))
+    elif PORTAL_USER and PORTAL_PASS:
+        _ingest([{"label": PORTAL_USER, "user": PORTAL_USER, "pass": PORTAL_PASS}])
+
+    # 2. Override/replace with Telegram-managed encrypted_accounts if configured in config.json
+    if cfg.get("encrypted_accounts"):
+        tg_accounts = decrypt_config_accounts(cfg["encrypted_accounts"], TELEGRAM_TOKEN)
+        merged.clear()
+        _ingest(tg_accounts)
+
+    accounts = list(merged.values())
     if not accounts:
-        raise RuntimeError("No portal credentials configured (set PORTAL_ACCOUNTS, accounts.local.json, or PORTAL_USER/PORTAL_PASS).")
+        raise RuntimeError("No portal credentials configured.")
     return accounts
 
 
@@ -323,10 +379,15 @@ async def find_permit_across_accounts(browser, accounts: list[dict], target: str
     sem = asyncio.Semaphore(max_conc)
 
     # 1. Check existing state.json cache first
+    cached_meta = {}
     if not is_direct_url:
         for entry in state.values():
             if _norm(entry.get("nomor_formulir", "")) == target_norm and entry.get("url"):
                 raw = entry["url"]
+                cached_meta = {
+                    "account_label": entry.get("account_label", ""),
+                    "pengawas": entry.get("pengawas", ""),
+                }
                 is_direct_url = True
                 break
 
@@ -349,7 +410,11 @@ async def find_permit_across_accounts(browser, accounts: list[dict], target: str
                     if not url.startswith("http"):
                         url = f"{BASE_URL}/{url.lstrip('/')}"
                     try:
-                        return await parse_detail_page(page, url)
+                        detail = await parse_detail_page(page, url)
+                        detail["account_label"] = cached_meta.get("account_label") or acc["label"]
+                        if cached_meta.get("pengawas"):
+                            detail["pengawas"] = cached_meta["pengawas"]
+                        return detail
                     finally:
                         try:
                             await context.close()
@@ -363,7 +428,10 @@ async def find_permit_across_accounts(browser, accounts: list[dict], target: str
                     for p in permits:
                         if target_norm in _norm(p["nama_pekerjaan"]):
                             try:
-                                return await parse_detail_page(page, p["href"])
+                                detail = await parse_detail_page(page, p["href"])
+                                detail["account_label"] = acc["label"]
+                                detail["pengawas"] = p.get("pengawas", "")
+                                return detail
                             finally:
                                 try:
                                     await context.close()
@@ -387,7 +455,6 @@ async def find_permit_across_accounts(browser, accounts: list[dict], target: str
                 return None
 
     try:
-        # 2. Log into up to 4 accounts concurrently; cancel remaining tasks immediately on direct/title match
         login_tasks = [asyncio.create_task(_login_and_list(i, a)) for i, a in enumerate(accounts)]
         try:
             for fut in asyncio.as_completed(login_tasks):
@@ -400,7 +467,6 @@ async def find_permit_across_accounts(browser, accounts: list[dict], target: str
                     t.cancel()
             await asyncio.gather(*login_tasks, return_exceptions=True)
 
-        # 3. Check active permits concurrently across accounts; abort siblings the instant any account matches
         for check_terminal in (False, True):
             async def _check_session(acc, page, permits):
                 candidates = [p for p in permits if is_terminal_status(p["status"]) == check_terminal]
@@ -414,6 +480,8 @@ async def find_permit_across_accounts(browser, accounts: list[dict], target: str
                         continue
                     print(f"[watch:{acc['label']}]   {detail['nomor_formulir']} ({detail['status']})", flush=True)
                     if _norm(detail["nomor_formulir"]) == target_norm:
+                        detail["account_label"] = acc["label"]
+                        detail["pengawas"] = p.get("pengawas", "")
                         return detail
                 return None
 
@@ -439,6 +507,292 @@ async def find_permit_across_accounts(browser, accounts: list[dict], target: str
                 pass
 
     return None
+
+
+async def handle_watch_command(browser, accounts: list[dict], config: dict, state: dict, target: str) -> bool:
+    detail = await find_permit_across_accounts(browser, accounts, target, config, state)
+    if not detail:
+        lookback_days = int(config.get("lookback_days", 14))
+        send_telegram(
+            f"❌ Could not find permit <code>{esc(target)}</code> in the last {lookback_days} days across your accounts.\n"
+            f"Try sending the full URL instead: <code>/watch https://hsse.pln.co.id/working_permits/...</code>"
+        )
+        return False
+
+    pid = detail["id"]
+    existing = state.get(pid, {})
+    terminal = is_terminal_status(detail["status"])
+    state[pid] = {
+        **detail,
+        "account_label": detail.get("account_label") or existing.get("account_label", ""),
+        "pengawas": detail.get("pengawas") or existing.get("pengawas", ""),
+        "pinned": True,
+        "archived": terminal,
+        "last_checked": datetime.now(timezone.utc).isoformat(),
+    }
+
+    header = (
+        "📌 <b>Permit Found &amp; Saved</b> (already finalized)"
+        if terminal
+        else "📌 <b>Now Watching Working Permit</b>"
+    )
+    send_telegram(build_new_permit_msg(state[pid], header=header))
+    return True
+
+
+def evaluate_permit_update(
+    detail: dict,
+    existing: dict | None,
+    is_initial_baseline: bool,
+    account_label: str = "",
+    pengawas: str = "",
+) -> tuple[dict, bool, list[str]]:
+    resolved_label = account_label or (existing.get("account_label", "") if existing else "")
+    resolved_pengawas = pengawas or (existing.get("pengawas", "") if existing else "")
+
+    enriched = {
+        **detail,
+        "account_label": resolved_label,
+        "pengawas": resolved_pengawas,
+    }
+
+    prev_approvals = (
+        {a["key"]: a["state"] for a in existing.get("approvals", [])}
+        if existing
+        else {}
+    )
+    prev_status = existing.get("status", "") if existing else ""
+
+    newly_approved = [
+        a
+        for a in enriched["approvals"]
+        if a["state"] == "approved" and prev_approvals.get(a["key"]) != "approved"
+    ]
+    newly_rejected = [
+        a
+        for a in enriched["approvals"]
+        if a["state"] == "rejected" and prev_approvals.get(a["key"]) != "rejected"
+    ]
+
+    terminal = is_terminal_status(enriched["status"])
+    status_lower = enriched["status"].strip().lower()
+    prev_status_lower = prev_status.strip().lower()
+    changed = False
+    notes = []
+
+    if existing is None:
+        if not is_initial_baseline and not terminal:
+            notes.append(build_new_permit_msg(enriched))
+        changed = True
+    else:
+        if terminal and not is_terminal_status(prev_status):
+            if status_lower in {"approved", "done"}:
+                notes.append(build_complete_msg(enriched))
+            changed = True
+        elif (
+            any(w in status_lower for w in ("reject", "ditolak", "revisi"))
+            and status_lower != prev_status_lower
+        ) or newly_rejected:
+            notes.append(build_rejected_msg(enriched, newly_rejected))
+            changed = True
+        elif newly_approved:
+            notes.append(build_level_update_msg(enriched, newly_approved))
+            changed = True
+        elif (
+            enriched["status"] != prev_status
+            or len(enriched["approvals"]) != len(prev_approvals)
+            or enriched.get("account_label") != existing.get("account_label")
+            or enriched.get("pengawas") != existing.get("pengawas")
+        ):
+            changed = True
+
+    updated_entry = {
+        **enriched,
+        "pinned": existing.get("pinned", False) if existing else False,
+        "archived": terminal,
+        "last_checked": datetime.now(timezone.utc).isoformat(),
+    }
+    return updated_entry, changed, notes
+
+
+async def scan_account_worker(
+    browser,
+    sem: asyncio.Semaphore,
+    idx: int,
+    acc: dict,
+    config: dict,
+    state: dict,
+    is_initial_baseline: bool,
+    claimed_pids: set[str],
+) -> tuple[bool, list[str]]:
+    lookback_days = int(config.get("lookback_days", 14))
+    local_changed = False
+    local_notifications = []
+
+    await asyncio.sleep(idx * 0.4)
+    async with sem:
+        context = await new_fast_context(browser)
+        page = await context.new_page()
+        try:
+            print(f"[{acc['label']}] Logging into Inspekta...", flush=True)
+            await login_portal(page, acc["user"], acc["pass"])
+            permits = await collect_account_permits(
+                page,
+                max_pages=int(config.get("max_scan_pages", 10)),
+                lookback_days=lookback_days,
+            )
+            print(f"[{acc['label']}] Found {len(permits)} permit(s) in last {lookback_days} days.", flush=True)
+
+            for item in permits:
+                pid = extract_permit_id(item["href"])
+                if is_terminal_status(item["status"]) and (pid not in state or state[pid].get("archived", False)):
+                    continue
+                if pid in claimed_pids:
+                    continue
+                claimed_pids.add(pid)
+
+                existing = state.get(pid)
+                detail = await parse_detail_page(page, item["href"])
+                updated_entry, changed, notes = evaluate_permit_update(
+                    detail,
+                    existing,
+                    is_initial_baseline,
+                    account_label=acc["label"],
+                    pengawas=item.get("pengawas", ""),
+                )
+                state[pid] = updated_entry
+                if changed:
+                    local_changed = True
+                local_notifications.extend(notes)
+        except Exception as e:
+            print(f"[{acc['label']}] Error scanning account: {e}", flush=True)
+            local_notifications.append(f"⚠️ <b>Inspekta Login/Scan Warning ({esc(acc['label'])})</b>\n<code>{esc(e)}</code>")
+        finally:
+            try:
+                await context.close()
+            except Exception:
+                pass
+
+    return local_changed, local_notifications
+
+
+async def async_main() -> None:
+    config = load_json(CONFIG_FILE, {})
+    state = load_json(STATE_FILE, {})
+    accounts = get_portal_accounts(config)
+    if EVENT_NAME == "repository_dispatch" and CMD_NAME == "check_user" and CMD_TARGET:
+        target_lbl = CMD_TARGET.strip().lower()
+        filtered = [a for a in accounts if a["label"].lower() == target_lbl or a["user"].lower() == target_lbl]
+        if not filtered:
+            send_telegram(f"❌ User <code>{esc(CMD_TARGET)}</code> not found in configured accounts.")
+            return
+        accounts = filtered
+    lookback_days = int(config.get("lookback_days", 14))
+    max_conc = int(config.get("max_concurrent_accounts", 4))
+    is_initial_baseline = len(state) == 0
+    state_changed = False
+    notifications = []
+    claimed_pids: set[str] = set()
+
+    async with async_playwright() as p:
+        try:
+            browser = await p.chromium.launch(channel="chrome", headless=True)
+        except Exception:
+            browser = await p.chromium.launch(headless=True)
+
+        if EVENT_NAME == "repository_dispatch" and CMD_NAME == "watch" and CMD_TARGET:
+            print(
+                f"Running concurrent /watch lookup across {len(accounts)} account(s) "
+                f"(max {max_conc} parallel, last {lookback_days}d) for: {CMD_TARGET}",
+                flush=True,
+            )
+            state_changed = await handle_watch_command(browser, accounts, config, state, CMD_TARGET)
+            await browser.close()
+            if state_changed:
+                save_json(STATE_FILE, state)
+            return
+
+        sem = asyncio.Semaphore(max_conc)
+        results = await asyncio.gather(
+            *[
+                scan_account_worker(browser, sem, idx, acc, config, state, is_initial_baseline, claimed_pids)
+                for idx, acc in enumerate(accounts)
+            ]
+        )
+
+        # Check any leftover watch_urls or active state entries not seen on personal routes
+        leftover_urls = []
+        for url in config.get("watch_urls", []):
+            if url and extract_permit_id(url) not in claimed_pids and url not in leftover_urls:
+                leftover_urls.append(url)
+        for pid, entry in state.items():
+            if not entry.get("archived", False) and pid not in claimed_pids and entry.get("url"):
+                if entry["url"] not in leftover_urls:
+                    leftover_urls.append(entry["url"])
+
+        if leftover_urls and accounts:
+            context = await new_fast_context(browser)
+            page = await context.new_page()
+            try:
+                await login_portal(page, accounts[0]["user"], accounts[0]["pass"])
+                for url in leftover_urls:
+                    pid = extract_permit_id(url)
+                    if pid in claimed_pids:
+                        continue
+                    claimed_pids.add(pid)
+                    existing = state.get(pid)
+                    detail = await parse_detail_page(page, url)
+                    updated_entry, changed, notes = evaluate_permit_update(detail, existing, is_initial_baseline)
+                    state[pid] = updated_entry
+                    if changed:
+                        state_changed = True
+                    notifications.extend(notes)
+            except Exception as e:
+                print(f"[leftover] Error checking remaining watch URLs: {e}", flush=True)
+            finally:
+                try:
+                    await context.close()
+                except Exception:
+                    pass
+
+        await browser.close()
+
+    for changed, notes in results:
+        if changed:
+            state_changed = True
+        notifications.extend(notes)
+
+    if state_changed:
+        save_json(STATE_FILE, state)
+        print(f"Updated {STATE_FILE} ({len(state)} total permits tracked).")
+
+    if is_initial_baseline:
+        print(f"Initial baseline recorded ({len(state)} permits). No alerts sent on first run.")
+        if EVENT_NAME == "repository_dispatch" and CMD_NAME in {"check", "check_user"}:
+            active_count = sum(1 for p in state.values() if not p.get("archived", False))
+            send_telegram(
+                f"✅ <b>Initial Baseline Recorded</b>\n"
+                f"Tracking <b>{active_count}</b> active permit(s) across {len(accounts)} account(s)."
+            )
+    else:
+        for msg in notifications:
+            send_telegram(msg)
+        print(f"Sent {len(notifications)} Telegram notification(s).")
+
+        if EVENT_NAME == "repository_dispatch" and CMD_NAME in {"check", "check_user"} and not notifications:
+            active_count = sum(1 for p in state.values() if not p.get("archived", False))
+            send_telegram(
+                f"✅ <b>Live Check Complete</b>\n"
+                f"No new approval changes across <b>{active_count}</b> active permit(s)."
+            )
+
+
+def main() -> None:
+    asyncio.run(async_main())
+
+
+if __name__ == "__main__":
+    main()
 
 
 async def handle_watch_command(browser, accounts: list[dict], config: dict, state: dict, target: str) -> bool:
@@ -637,7 +991,7 @@ async def async_main() -> None:
             send_telegram(msg)
         print(f"Sent {len(notifications)} Telegram notification(s).")
 
-        if EVENT_NAME == "repository_dispatch" and CMD_NAME == "check" and not notifications:
+        if EVENT_NAME == "repository_dispatch" and CMD_NAME in {"check", "check_user"} and not notifications:
             active_count = sum(1 for p in state.values() if not p.get("archived", False))
             send_telegram(
                 f"✅ <b>Live Check Complete</b>\n"
