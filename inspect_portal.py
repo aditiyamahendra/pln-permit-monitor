@@ -3,49 +3,9 @@ from playwright.sync_api import sync_playwright
 
 USER = os.environ["PORTAL_USER"]
 PASS = os.environ["PORTAL_PASS"]
+COMPANY = os.environ.get("COMPANY_NAME", "").strip()
 BASE_URL = "https://hsse.pln.co.id"
 PERMITS_URL = f"{BASE_URL}/working_permits"
-
-
-def dump_controls(page, label: str) -> None:
-    print(f"\n=== {label} | URL: {page.url} | Title: {page.title()} ===")
-    controls = page.eval_on_selector_all(
-        "input, select, button",
-        """els => els.filter(e => e.offsetParent !== null).map(e => ({
-            tag: e.tagName.toLowerCase(),
-            type: e.type || '',
-            name: e.name || '',
-            id: e.id || '',
-            placeholder: e.placeholder || '',
-            wire_model: e.getAttribute('wire:model') || e.getAttribute('wire:model.defer') || e.getAttribute('wire:model.live') || '',
-            text: (e.innerText || e.value || '').trim().slice(0, 60)
-        }))""",
-    )
-    for c in controls:
-        print(" ", c)
-
-
-def dump_tables(page) -> None:
-    tables = page.eval_on_selector_all(
-        "table",
-        """tbls => tbls.map((t, idx) => ({
-            index: idx,
-            headers: Array.from(t.querySelectorAll('thead th')).map(th => th.innerText.trim()),
-            sample_rows: Array.from(t.querySelectorAll('tbody tr')).slice(0, 3).map(tr => ({
-                cells: Array.from(tr.querySelectorAll('td')).map(td => td.innerText.trim().replace(/\\s+/g, ' ')),
-                links: Array.from(tr.querySelectorAll('a[href]')).map(a => ({
-                    text: a.innerText.trim(),
-                    href: a.href
-                }))
-            }))
-        }))""",
-    )
-    print(f"\n=== TABLES FOUND: {len(tables)} ===")
-    for t in tables:
-        print(f"Table #{t['index']} Headers:", t["headers"])
-        for r_idx, row in enumerate(t["sample_rows"]):
-            print(f"  Row {r_idx} cells:", row["cells"])
-            print(f"  Row {r_idx} links:", row["links"])
 
 
 def main() -> None:
@@ -62,25 +22,67 @@ def main() -> None:
         page.locator('button[type="submit"]').first.click()
         page.wait_for_load_state("networkidle", timeout=60000)
 
-        # Dismiss SweetAlert2 popup if present
         swal_btn = page.locator("button.swal2-confirm").first
         if swal_btn.is_visible():
             swal_btn.click()
             page.wait_for_timeout(500)
 
-        # 2. Navigate directly to Working Permits list
+        # 2. Search by COMPANY_NAME on /working_permits
         page.goto(PERMITS_URL, wait_until="networkidle", timeout=60000)
-        page.wait_for_timeout(3000)
-        page.screenshot(path="artifacts/03_working_permit.png")
+        if COMPANY:
+            page.locator('input[name="q"]').fill(COMPANY)
+            page.locator('input[type="submit"]').first.click()
+            page.wait_for_load_state("networkidle", timeout=60000)
+            page.wait_for_timeout(2000)
 
-        dump_controls(page, "WORKING PERMIT PAGE")
-        dump_tables(page)
+        page.screenshot(path="artifacts/04_filtered_permits.png")
+        print(f"=== SEARCH URL: {page.url} ===")
+
+        rows = page.eval_on_selector_all(
+            "table >> nth=0 >> tbody tr",
+            """trs => trs.slice(0, 5).map(tr => ({
+                cells: Array.from(tr.querySelectorAll('td')).map(td => td.innerText.trim().replace(/\\s+/g, ' ')),
+                href: tr.querySelector('a[href*="/working_permits/"]')?.href || ''
+            }))""",
+        )
+        print(f"=== FILTERED ROWS FOUND: {len(rows)} ===")
+        for idx, r in enumerate(rows):
+            print(f"  Row {idx}:", r["cells"], "->", r["href"])
 
         pagination = page.eval_on_selector_all(
-            ".pagination a, .pagination button, [wire\\:click*='Page'], [wire\\:click*='page']",
+            ".pagination a, .pagination button",
             "els => els.map(e => e.innerText.trim()).filter(Boolean)",
         )
-        print("\n=== PAGINATION CONTROLS ===", pagination)
+        print("=== FILTERED PAGINATION ===", pagination)
+
+        # 3. Inspect the first permit's Detail page for Stage 1 / 2 / 3 structure
+        detail_url = next((r["href"] for r in rows if r["href"]), "")
+        if detail_url:
+            page.goto(detail_url, wait_until="networkidle", timeout=60000)
+            page.wait_for_timeout(2000)
+            page.screenshot(path="artifacts/05_permit_detail.png", full_page=True)
+            print(f"\n=== DETAIL PAGE URL: {page.url} ===")
+
+            detail_tables = page.eval_on_selector_all(
+                "table",
+                """tbls => tbls.map((t, idx) => ({
+                    index: idx,
+                    headers: Array.from(t.querySelectorAll('thead th, tr th')).map(th => th.innerText.trim()),
+                    rows: Array.from(t.querySelectorAll('tbody tr')).map(tr =>
+                        Array.from(tr.querySelectorAll('td')).map(td => td.innerText.trim().replace(/\\s+/g, ' '))
+                    )
+                }))""",
+            )
+            for t in detail_tables:
+                print(f"Detail Table #{t['index']} Headers:", t["headers"])
+                for r in t["rows"]:
+                    print("  ", r)
+
+            badges = page.eval_on_selector_all(
+                ".badge, .label, [class*='status'], [class*='approv'], .card-header",
+                "els => els.map(e => e.innerText.trim().replace(/\\s+/g, ' ')).filter(Boolean)",
+            )
+            print("\n=== DETAIL HEADERS & BADGES ===", badges)
 
         browser.close()
 
