@@ -762,7 +762,7 @@ async def async_main() -> None:
         sem = asyncio.Semaphore(max_conc)
         results = await asyncio.gather(
             *[
-                scan_account_worker(browser, sem, idx, acc, config, state, is_initial_baseline, claimed_pids)
+                scan_account_worker(browser, sem, idx, acc, config, state, is_initial_baseline, claimed_owners)
                 for idx, acc in enumerate(accounts)
             ]
         )
@@ -916,9 +916,9 @@ async def scan_account_worker(
 
             for url in urls_to_check:
                 pid = extract_permit_id(url)
-                if pid in claimed_pids:
+                if pid in claimed_owners:
                     continue
-                claimed_pids.add(pid)
+                claimed_owners.add(pid)
 
                 existing = state.get(pid)
                 detail = await parse_detail_page(page, url)
@@ -1023,7 +1023,7 @@ async def async_main() -> None:
         sem = asyncio.Semaphore(max_conc)
         results = await asyncio.gather(
             *[
-                scan_account_worker(browser, sem, idx, acc, config, state, is_initial_baseline, claimed_pids)
+                scan_account_worker(browser, sem, idx, acc, config, state, is_initial_baseline, claimed_owners)
                 for idx, acc in enumerate(accounts)
             ]
         )
