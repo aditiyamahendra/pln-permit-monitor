@@ -34,15 +34,12 @@
     {
       "label": "Adit CR",
       "user": "JBM_156"
+    },
+    {
+      "label": "Jamal",
+      "user": "JBM_157"
     }
   ],
   "disabled_accounts": [],
-  "encrypted_accounts": "v1:x+0bFdfIyJiOEdDg9tehZt10rsBXqFiAELHnIS/xnA9iP1Ijl4iLEUJE9GncEs6kN7ZhZNz8QwFVFtzud/RKkkMO/w8WMOUe4Vel1oCWNB+dQ1xuLH9SalGW0asmiqs2zYLC6A3Dbr5K",
-  "pending_wizard": {
-    "step": 3,
-    "userId": "1010844849",
-    "label": "Jamal",
-    "user": "JBM_157",
-    "expires": 1796731576142
-  }
+  "encrypted_accounts": "v1:hatIXjLdc//mAykxP/eIrrbETuYTpYjZT9ZwpuT7qqYohE8ueh3CcIQC6vikys8IKeqjg77icXxkCcVz5CZTSJL7VlLDvgSXp83qn36h7dmMf7xD/hj/4RlKmehpdRFhQhkHXNTVJATgzrV7HS3Pcsmv3m7pKyfZor18BvY/A4qJ5VqpVZ+ITLf6VU1faEoMU0UbGG8OSmxOGp1k0Gg6"
 }
