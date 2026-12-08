@@ -39,8 +39,9 @@
   "disabled_accounts": [],
   "encrypted_accounts": "v1:x+0bFdfIyJiOEdDg9tehZt10rsBXqFiAELHnIS/xnA9iP1Ijl4iLEUJE9GncEs6kN7ZhZNz8QwFVFtzud/RKkkMO/w8WMOUe4Vel1oCWNB+dQ1xuLH9SalGW0asmiqs2zYLC6A3Dbr5K",
   "pending_wizard": {
-    "step": 1,
+    "step": 2,
     "userId": "1010844849",
-    "expires": 1796731541830
+    "label": "Jamal",
+    "expires": 1796731561364
   }
 }
