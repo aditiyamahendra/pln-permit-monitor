@@ -28,6 +28,7 @@ jobs:
 
       - name: Run Permit Monitor
         env:
+          PORTAL_ACCOUNTS: ${{ secrets.PORTAL_ACCOUNTS }}
           PORTAL_USER: ${{ secrets.PORTAL_USER }}
           PORTAL_PASS: ${{ secrets.PORTAL_PASS }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}

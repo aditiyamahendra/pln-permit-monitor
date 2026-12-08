@@ -10,7 +10,8 @@
     "Haris Prajaka (gjm)",
     "Rendy Hardiansyah"
   ],
-  "lookback_days": 30,
+  "lookback_days": 14,
   "max_scan_pages": 25,
-  "watch_urls": []
+  "watch_urls": [],
+  "max_concurrent_accounts": 4
 }
