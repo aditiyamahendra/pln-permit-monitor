@@ -1,1 +1,398 @@
-{}
+{
+  "lKSV7MYCdHWokKAgc4q2N": {
+    "id": "lKSV7MYCdHWokKAgc4q2N",
+    "url": "https://hsse.pln.co.id/working_permits/lKSV7MYCdHWokKAgc4q2N",
+    "nomor_formulir": "0048/25002530/XII/2026",
+    "nama_pekerjaan": "PEKERJAAN EXT. BAY KAPASITOR TERSEBAR DI WILAYAH UIT JBM",
+    "nama_perusahaan": "PT Guntur Jaya Makmur",
+    "unit_pelaksana": "UPT Madiun",
+    "status": "In Progress",
+    "tgl_mulai": "2026-12-05 05:00:00",
+    "tgl_selesai": "2026-12-17 17:00:00",
+    "pengawas": "Yazid Firmansyah",
+    "approvals": [
+      {
+        "key": "0:Pengawas Pekerjaan|Yazid Firmansyah",
+        "role": "Pengawas Pekerjaan",
+        "pic": "Yazid Firmansyah",
+        "raw_status": "Approved 2026-12-03 11:47:48",
+        "state": "approved"
+      },
+      {
+        "key": "1:Supervisor K3L|Aria Widya Perdana TL K3 DAN KAM",
+        "role": "Supervisor K3L",
+        "pic": "Aria Widya Perdana TL K3 DAN KAM",
+        "raw_status": "Approved 2026-12-03 16:34:47",
+        "state": "approved"
+      },
+      {
+        "key": "2:Direksi Pekerjaan|Galih Widi Pradipta ASMAN KONS",
+        "role": "Direksi Pekerjaan",
+        "pic": "Galih Widi Pradipta ASMAN KONS",
+        "raw_status": "Approved 2026-12-03 17:54:55",
+        "state": "approved"
+      },
+      {
+        "key": "3:Management Representatif|Ikhsan MUP UPT (MADIUN)",
+        "role": "Management Representatif",
+        "pic": "Ikhsan MUP UPT (MADIUN)",
+        "raw_status": "Approved 2026-12-03 18:24:31",
+        "state": "approved"
+      },
+      {
+        "key": "4:Pengawas K3|Yazid Firmansyah",
+        "role": "Pengawas K3",
+        "pic": "Yazid Firmansyah",
+        "raw_status": "",
+        "state": "pending"
+      },
+      {
+        "key": "5:Management Representatif External ULTG Madiun|Ari Suprayitno MUL ULTG (MADIUN)",
+        "role": "Management Representatif External ULTG Madiun",
+        "pic": "Ari Suprayitno MUL ULTG (MADIUN)",
+        "raw_status": "Approved 2026-12-04 14:41:47",
+        "state": "approved"
+      },
+      {
+        "key": "6:Management Representatif External ULTG Madiun|Nicho Setya TL JAR TRANS GI (NGANJUK DAN NGANJUK II)",
+        "role": "Management Representatif External ULTG Madiun",
+        "pic": "Nicho Setya TL JAR TRANS GI (NGANJUK DAN NGANJUK II)",
+        "raw_status": "Approved 2026-12-04 14:00:38",
+        "state": "approved"
+      }
+    ],
+    "pinned": false,
+    "archived": false,
+    "last_checked": "2026-12-08T08:56:55.512862+00:00"
+  },
+  "-iCfcllSew0SjJvHH-SMQ": {
+    "id": "-iCfcllSew0SjJvHH-SMQ",
+    "url": "https://hsse.pln.co.id/working_permits/-iCfcllSew0SjJvHH-SMQ",
+    "nomor_formulir": "0032/25002540/XII/2026",
+    "nama_pekerjaan": "PEMASANGAN EXTENSION TRAFO 4",
+    "nama_perusahaan": "PT GUNTUR JAYA MAKMUR",
+    "unit_pelaksana": "UPT Probolinggo",
+    "status": "Waiting Approval",
+    "tgl_mulai": "2026-12-16 07:00:00",
+    "tgl_selesai": "2026-12-23 17:00:00",
+    "pengawas": "Muhammad Kealvin Al-akbary",
+    "approvals": [
+      {
+        "key": "0:Pengawas Pekerjaan|Muhammad Kealvin Al-akbary",
+        "role": "Pengawas Pekerjaan",
+        "pic": "Muhammad Kealvin Al-akbary",
+        "raw_status": "Approved 2026-12-04 09:00:42",
+        "state": "approved"
+      },
+      {
+        "key": "1:Supervisor K3L|Gita Rosadi TL K3 DAN KAM",
+        "role": "Supervisor K3L",
+        "pic": "Gita Rosadi TL K3 DAN KAM",
+        "raw_status": "Approved 2026-12-07 13:46:46",
+        "state": "approved"
+      },
+      {
+        "key": "2:Direksi Pekerjaan|Christian Henry Philip ASMAN KONS",
+        "role": "Direksi Pekerjaan",
+        "pic": "Christian Henry Philip ASMAN KONS",
+        "raw_status": "Waiting Approval",
+        "state": "pending"
+      },
+      {
+        "key": "3:Management Representatif|Budi Santoso MUP UPT (PROBOLINGGO)",
+        "role": "Management Representatif",
+        "pic": "Budi Santoso MUP UPT (PROBOLINGGO)",
+        "raw_status": "Waiting Approval",
+        "state": "pending"
+      },
+      {
+        "key": "4:Pengawas K3|Muhammad Kealvin Al-akbary",
+        "role": "Pengawas K3",
+        "pic": "Muhammad Kealvin Al-akbary",
+        "raw_status": "",
+        "state": "pending"
+      },
+      {
+        "key": "5:Management Representatif External ULTG Jember|Ekky Yanuar TL JAR TRANS GI (GENTENG)",
+        "role": "Management Representatif External ULTG Jember",
+        "pic": "Ekky Yanuar TL JAR TRANS GI (GENTENG)",
+        "raw_status": "Waiting Approval",
+        "state": "pending"
+      },
+      {
+        "key": "6:Management Representatif External ULTG Jember|Wisnu Fitri MUL ULTG (JEMBER)",
+        "role": "Management Representatif External ULTG Jember",
+        "pic": "Wisnu Fitri MUL ULTG (JEMBER)",
+        "raw_status": "Waiting Approval",
+        "state": "pending"
+      }
+    ],
+    "pinned": false,
+    "archived": false,
+    "last_checked": "2026-12-08T08:56:56.538552+00:00"
+  },
+  "FBuM5qPpEkGaSno4fZkcM": {
+    "id": "FBuM5qPpEkGaSno4fZkcM",
+    "url": "https://hsse.pln.co.id/working_permits/FBuM5qPpEkGaSno4fZkcM",
+    "nomor_formulir": "0014/25002540/XII/2026",
+    "nama_pekerjaan": "Pekerjaan Sipil Extension Trafo #4",
+    "nama_perusahaan": "PT. Guntur Jaya Makmur",
+    "unit_pelaksana": "UPT Probolinggo",
+    "status": "In Progress",
+    "tgl_mulai": "2026-12-07 07:00:00",
+    "tgl_selesai": "2026-12-20 17:00:00",
+    "pengawas": "Faqihan Abdillah",
+    "approvals": [
+      {
+        "key": "0:Pengawas Pekerjaan|Aditya Cahya Ramadhan (gjm)",
+        "role": "Pengawas Pekerjaan",
+        "pic": "Aditya Cahya Ramadhan (gjm)",
+        "raw_status": "Approved 2026-12-01 22:52:29",
+        "state": "approved"
+      },
+      {
+        "key": "1:Supervisor K3L|Gita Rosadi TL K3 DAN KAM",
+        "role": "Supervisor K3L",
+        "pic": "Gita Rosadi TL K3 DAN KAM",
+        "raw_status": "Approved 2026-12-02 13:12:41",
+        "state": "approved"
+      },
+      {
+        "key": "2:Direksi Pekerjaan|Christian Henry Philip ASMAN KONS",
+        "role": "Direksi Pekerjaan",
+        "pic": "Christian Henry Philip ASMAN KONS",
+        "raw_status": "Approved 2026-12-02 15:30:36",
+        "state": "approved"
+      },
+      {
+        "key": "3:Management Representatif|Budi Santoso MUP UPT (PROBOLINGGO)",
+        "role": "Management Representatif",
+        "pic": "Budi Santoso MUP UPT (PROBOLINGGO)",
+        "raw_status": "Approved 2026-12-06 00:25:37",
+        "state": "approved"
+      },
+      {
+        "key": "4:Pengawas K3|Faqihan Abdillah",
+        "role": "Pengawas K3",
+        "pic": "Faqihan Abdillah",
+        "raw_status": "",
+        "state": "pending"
+      },
+      {
+        "key": "5:Management Representatif External Unit Induk Transmisi Jawa Bagian Timur & Bali|Adi Wicaksono TL JAR TRANS GI (GONDANG WETAN DAN REJOS",
+        "role": "Management Representatif External Unit Induk Transmisi Jawa Bagian Timur & Bali",
+        "pic": "Adi Wicaksono TL JAR TRANS GI (GONDANG WETAN DAN REJOS",
+        "raw_status": "Approved 2026-12-07 07:39:38",
+        "state": "approved"
+      },
+      {
+        "key": "6:Management Representatif External Unit Induk Transmisi Jawa Bagian Timur & Bali|Leo David MUL ULTG (BANGIL)",
+        "role": "Management Representatif External Unit Induk Transmisi Jawa Bagian Timur & Bali",
+        "pic": "Leo David MUL ULTG (BANGIL)",
+        "raw_status": "Approved 2026-12-06 19:18:11",
+        "state": "approved"
+      }
+    ],
+    "pinned": false,
+    "archived": false,
+    "last_checked": "2026-12-08T08:56:58.664252+00:00"
+  },
+  "tAw8bnqaddKotGHkvmVn-": {
+    "id": "tAw8bnqaddKotGHkvmVn-",
+    "url": "https://hsse.pln.co.id/working_permits/tAw8bnqaddKotGHkvmVn-",
+    "nomor_formulir": "0171/25002530/XI/2026",
+    "nama_pekerjaan": "PEKERJAAN EXT. BAY KAPASITOR TERSEBAR DI WILAYAH UIT JBM",
+    "nama_perusahaan": "PT Guntur Jaya Makmur",
+    "unit_pelaksana": "UPT Madiun",
+    "status": "In Progress",
+    "tgl_mulai": "2026-12-02 07:00:00",
+    "tgl_selesai": "2026-12-15 21:00:00",
+    "pengawas": "Yazid Firmansyah",
+    "approvals": [
+      {
+        "key": "0:Pengawas Pekerjaan|Yazid Firmansyah",
+        "role": "Pengawas Pekerjaan",
+        "pic": "Yazid Firmansyah",
+        "raw_status": "Approved 2026-11-29 17:14:30",
+        "state": "approved"
+      },
+      {
+        "key": "1:Supervisor K3L|Aria Widya Perdana TL K3 DAN KAM",
+        "role": "Supervisor K3L",
+        "pic": "Aria Widya Perdana TL K3 DAN KAM",
+        "raw_status": "Approved 2026-11-29 23:25:10",
+        "state": "approved"
+      },
+      {
+        "key": "2:Direksi Pekerjaan|Galih Widi Pradipta ASMAN KONS",
+        "role": "Direksi Pekerjaan",
+        "pic": "Galih Widi Pradipta ASMAN KONS",
+        "raw_status": "Approved 2026-11-30 07:48:47",
+        "state": "approved"
+      },
+      {
+        "key": "3:Management Representatif|Ikhsan MUP UPT (MADIUN)",
+        "role": "Management Representatif",
+        "pic": "Ikhsan MUP UPT (MADIUN)",
+        "raw_status": "Approved 2026-11-30 16:32:17",
+        "state": "approved"
+      },
+      {
+        "key": "4:Pengawas K3|Yazid Firmansyah",
+        "role": "Pengawas K3",
+        "pic": "Yazid Firmansyah",
+        "raw_status": "",
+        "state": "pending"
+      },
+      {
+        "key": "5:Management Representatif External ULTG Madiun|Ari Suprayitno MUL ULTG (MADIUN)",
+        "role": "Management Representatif External ULTG Madiun",
+        "pic": "Ari Suprayitno MUL ULTG (MADIUN)",
+        "raw_status": "Approved 2026-11-30 16:53:17",
+        "state": "approved"
+      },
+      {
+        "key": "6:Management Representatif External ULTG Madiun|Nicho Setya TL JAR TRANS GI (NGANJUK DAN NGANJUK II)",
+        "role": "Management Representatif External ULTG Madiun",
+        "pic": "Nicho Setya TL JAR TRANS GI (NGANJUK DAN NGANJUK II)",
+        "raw_status": "Approved 2026-12-01 09:24:39",
+        "state": "approved"
+      }
+    ],
+    "pinned": false,
+    "archived": false,
+    "last_checked": "2026-12-08T08:56:58.800001+00:00"
+  },
+  "elog7OH-p1bn6f4P0ceOU": {
+    "id": "elog7OH-p1bn6f4P0ceOU",
+    "url": "https://hsse.pln.co.id/working_permits/elog7OH-p1bn6f4P0ceOU",
+    "nomor_formulir": "0013/25002540/XII/2026",
+    "nama_pekerjaan": "PEMASANGAN EXTENSION TRAFO 4",
+    "nama_perusahaan": "PT GUNTUR JAYA MAKMUR",
+    "unit_pelaksana": "UPT Probolinggo",
+    "status": "In Progress",
+    "tgl_mulai": "2026-12-03 07:00:00",
+    "tgl_selesai": "2026-12-15 17:00:00",
+    "pengawas": "Muhammad Kealvin Al-akbary",
+    "approvals": [
+      {
+        "key": "0:Pengawas Pekerjaan|Muhammad Kealvin Al-akbary",
+        "role": "Pengawas Pekerjaan",
+        "pic": "Muhammad Kealvin Al-akbary",
+        "raw_status": "Approved 2026-12-01 17:23:47",
+        "state": "approved"
+      },
+      {
+        "key": "1:Supervisor K3L|Gita Rosadi TL K3 DAN KAM",
+        "role": "Supervisor K3L",
+        "pic": "Gita Rosadi TL K3 DAN KAM",
+        "raw_status": "Approved 2026-12-01 18:27:10",
+        "state": "approved"
+      },
+      {
+        "key": "2:Direksi Pekerjaan|Christian Henry Philip ASMAN KONS",
+        "role": "Direksi Pekerjaan",
+        "pic": "Christian Henry Philip ASMAN KONS",
+        "raw_status": "Approved 2026-12-01 21:50:53",
+        "state": "approved"
+      },
+      {
+        "key": "3:Management Representatif|Budi Santoso MUP UPT (PROBOLINGGO)",
+        "role": "Management Representatif",
+        "pic": "Budi Santoso MUP UPT (PROBOLINGGO)",
+        "raw_status": "Approved 2026-12-02 00:12:18",
+        "state": "approved"
+      },
+      {
+        "key": "4:Pengawas K3|Muhammad Kealvin Al-akbary",
+        "role": "Pengawas K3",
+        "pic": "Muhammad Kealvin Al-akbary",
+        "raw_status": "",
+        "state": "pending"
+      },
+      {
+        "key": "5:Management Representatif External ULTG Jember|Ekky Yanuar TL JAR TRANS GI (GENTENG)",
+        "role": "Management Representatif External ULTG Jember",
+        "pic": "Ekky Yanuar TL JAR TRANS GI (GENTENG)",
+        "raw_status": "Approved 2026-12-02 10:31:45",
+        "state": "approved"
+      },
+      {
+        "key": "6:Management Representatif External ULTG Jember|Wisnu Fitri MUL ULTG (JEMBER)",
+        "role": "Management Representatif External ULTG Jember",
+        "pic": "Wisnu Fitri MUL ULTG (JEMBER)",
+        "raw_status": "Approved 2026-12-02 09:38:27",
+        "state": "approved"
+      }
+    ],
+    "pinned": false,
+    "archived": false,
+    "last_checked": "2026-12-08T08:56:59.708156+00:00"
+  },
+  "gUBzvNBgachzIzZeLJUPy": {
+    "id": "gUBzvNBgachzIzZeLJUPy",
+    "url": "https://hsse.pln.co.id/working_permits/gUBzvNBgachzIzZeLJUPy",
+    "nomor_formulir": "0127/25002530/XI/2026",
+    "nama_pekerjaan": "Pekerjaan Pemasangan CCTV GI 150 kV Tulungagung",
+    "nama_perusahaan": "PT. Guntur Jaya Makmur",
+    "unit_pelaksana": "UPT Madiun",
+    "status": "In Progress",
+    "tgl_mulai": "2026-11-27 07:00:00",
+    "tgl_selesai": "2026-12-10 17:00:00",
+    "pengawas": "Faqihan Abdillah",
+    "approvals": [
+      {
+        "key": "0:Pengawas Pekerjaan|Aditya Cahya Ramadhan (gjm)",
+        "role": "Pengawas Pekerjaan",
+        "pic": "Aditya Cahya Ramadhan (gjm)",
+        "raw_status": "Approved 2026-11-20 10:57:48",
+        "state": "approved"
+      },
+      {
+        "key": "1:Supervisor K3L|Aria Widya Perdana TL K3 DAN KAM",
+        "role": "Supervisor K3L",
+        "pic": "Aria Widya Perdana TL K3 DAN KAM",
+        "raw_status": "Approved 2026-11-20 16:05:48",
+        "state": "approved"
+      },
+      {
+        "key": "2:Direksi Pekerjaan|Galih Widi Pradipta ASMAN KONS",
+        "role": "Direksi Pekerjaan",
+        "pic": "Galih Widi Pradipta ASMAN KONS",
+        "raw_status": "Approved 2026-11-21 08:55:33",
+        "state": "approved"
+      },
+      {
+        "key": "3:Management Representatif|Ikhsan MUP UPT (MADIUN)",
+        "role": "Management Representatif",
+        "pic": "Ikhsan MUP UPT (MADIUN)",
+        "raw_status": "Approved 2026-11-21 09:21:24",
+        "state": "approved"
+      },
+      {
+        "key": "4:Pengawas K3|Aditya Cahya Ramadhan (gjm)",
+        "role": "Pengawas K3",
+        "pic": "Aditya Cahya Ramadhan (gjm)",
+        "raw_status": "",
+        "state": "pending"
+      },
+      {
+        "key": "5:Management Representatif External Unit Induk Transmisi Jawa Bagian Timur & Bali|Fathurrohman MUL ULTG (KEDIRI)",
+        "role": "Management Representatif External Unit Induk Transmisi Jawa Bagian Timur & Bali",
+        "pic": "Fathurrohman MUL ULTG (KEDIRI)",
+        "raw_status": "Approved 2026-11-22 15:06:06",
+        "state": "approved"
+      },
+      {
+        "key": "6:Management Representatif External Unit Induk Transmisi Jawa Bagian Timur & Bali|Jefri Arsand Hendrawan TL JAR TRANS GI (TULUNGAGUNG, PLTA TULUN",
+        "role": "Management Representatif External Unit Induk Transmisi Jawa Bagian Timur & Bali",
+        "pic": "Jefri Arsand Hendrawan TL JAR TRANS GI (TULUNGAGUNG, PLTA TULUN",
+        "raw_status": "Approved 2026-11-30 17:32:06",
+        "state": "approved"
+      }
+    ],
+    "pinned": false,
+    "archived": false,
+    "last_checked": "2026-12-08T08:57:02.009547+00:00"
+  }
+}
