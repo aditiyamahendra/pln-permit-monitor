@@ -760,6 +760,13 @@ async def handle_pdf_command(browser, accounts: list[dict], config: dict, state:
             caption=build_pdf_caption(entry),
         )
         return state_changed
+    except Exception as e:
+        print(f"[pdf:{matched_pid}] Error: {e}", flush=True)
+        send_telegram(
+            f"⚠️ <b>Failed to fetch PDF</b> for <code>{esc(entry.get('nomor_formulir', matched_pid))}</code>.\n"
+            f"Inspekta portal timed out or did not respond. Please try again shortly."
+        )
+        return state_changed
     finally:
         try:
             await context.close()
