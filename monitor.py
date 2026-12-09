@@ -1323,7 +1323,7 @@ async def async_main() -> None:
             _scope = esc(_tgt) if _cmd == 'check_user' and _tgt else 'all accounts'
             send_telegram(
                 f'✅ <b>Live Check Complete</b> <i>({_scope})</i>\n'
-                f'🟢 <code>{_ok} Active</code> · 🚨 <code>{_ov} Overdue</code> · ⏳ <code>{_wt} Waiting</code> · 🔔 <code>{sent} New Updates</code>'
+                f'🟢 <code>{_ok} Active</code> · 🚨 <code>{_ov} Overdue</code> · ⏳ <code>{_wt} Waiting</code> · 🔔 <code>{len(notifications)} New Updates</code>'
             )
 
         if EVENT_NAME == "repository_dispatch" and CMD_NAME in {"check", "check_user"} and not notifications:
