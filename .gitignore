@@ -2,3 +2,5 @@
 __pycache__/
 artifacts/
 accounts.local.json
+.env
+run_local.sh
