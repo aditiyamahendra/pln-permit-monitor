@@ -155,11 +155,24 @@ def build_pdf_filename(detail: dict) -> str:
     return f"Working_Permit-{detail.get('id', 'permit')}.pdf"
 
 
+def is_pdf_ready_status(status: str) -> bool:
+    return str(status or '').strip().lower() in {'in progress', 'approved', 'done'}
+
+
 def build_pdf_caption(detail: dict) -> str:
     form_no = esc(detail.get('nomor_formulir', '-'))
     job = esc(detail.get('nama_pekerjaan', '-'))
     owner = esc(detail.get('account_label') or detail.get('pengawas') or '-')
-    return f'📄 <b>Working Permit PDF</b>\n<b>No. Form:</b> <code>{form_no}</code>\n<b>Pekerjaan:</b> {job}\n<b>Pengawas:</b> {owner}'
+    start_dt = str(detail.get('tgl_mulai') or '-').strip()
+    end_dt = str(detail.get('tgl_selesai') or '-').strip()
+    period = f'{esc(start_dt[:16])} → {esc(end_dt[:16])}' if start_dt != '-' and end_dt != '-' else '-'
+    return (
+        f'📄 <b>Working Permit PDF</b>\n'
+        f'<b>No. Form:</b> <code>{form_no}</code>\n'
+        f'<b>Pekerjaan:</b> {job}\n'
+        f'<b>Pengawas:</b> {owner}\n'
+        f'<b>Masa Berlaku:</b> <code>{period}</code>'
+    )
 
 
 async def fetch_permit_pdf(context, permit_id: str) -> bytes | None:
@@ -737,7 +750,7 @@ async def handle_pdf_command(browser, accounts: list[dict], config: dict, state:
         if not pdf_bytes:
             send_telegram(
                 f'⚠️ PDF is not available yet for <code>{esc(entry.get("nomor_formulir", matched_pid))}</code>.\n'
-                f'Current status: <code>{esc(entry.get("status", "Unknown"))}</code> (PDF export is only available after final approval).'
+                f'Current status: <code>{esc(entry.get("status", "Unknown"))}</code> (PDF export becomes available once status reaches In Progress / Approved).'
             )
             return state_changed
 
@@ -887,8 +900,8 @@ async def scan_account_worker(
                     local_changed = True
                 just_approved = (
                     existing is not None
-                    and not is_terminal_status(existing.get("status", ""))
-                    and str(updated_entry.get("status", "")).strip().lower() in {"approved", "done"}
+                    and not is_pdf_ready_status(existing.get("status", ""))
+                    and is_pdf_ready_status(updated_entry.get("status", ""))
                 )
                 if just_approved and notes:
                     pdf_bytes = await fetch_permit_pdf(context, pid)
