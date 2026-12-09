@@ -213,39 +213,38 @@ def check_expiry_and_closeout_alerts(entry: dict) -> bool:
     form_no = esc(entry.get("nomor_formulir") or entry.get("id") or "-")
     job = esc(entry.get("nama_pekerjaan") or "-")
     owner = esc(entry.get("account_label") or entry.get("pengawas") or "-")
-    end_label = esc(str(entry.get("tgl_selesai"))[:16])
+    end_label = esc(end_dt.strftime("%d %b %Y %H:%M"))
     url = esc(entry.get("url") or BASE_URL)
 
     if 24 < hours_left <= 48 and "48h" not in notified:
         send_telegram(
-            f"⏳ <b>Permit Expiring in ~2 Days (H-2)</b>\n"
-            f"<b>No. Form:</b> <code>{form_no}</code>\n"
-            f"<b>Pekerjaan:</b> {job}\n"
-            f"<b>Pengawas:</b> {owner}\n"
-            f"<b>Berakhir:</b> <code>{end_label} WIB</code>\n"
+            f"⏳ <b>Expiring in ~2 Days (H-2)</b>\n"
+            f"<code>{form_no}</code> · <b>{owner}</b>\n"
+            f"<b>{job}</b>\n\n"
+            f"⏰ <b>Berakhir:</b> <code>{end_label} WIB</code>\n"
+            f"👉 Perpanjang izin jika pekerjaan berlanjut, atau lakukan close-out <b>Pengawas K3</b> setelah selesai.\n"
             f"🔗 <a href=\"{url}\">Buka Detail</a>"
         )
         notified.add("48h")
         changed = True
     elif 0 < hours_left <= 24 and "24h" not in notified:
         send_telegram(
-            f"⚠️ <b>Permit Expiring Within 24 Hours (H-1)</b>\n"
-            f"<b>No. Form:</b> <code>{form_no}</code>\n"
-            f"<b>Pekerjaan:</b> {job}\n"
-            f"<b>Pengawas:</b> {owner}\n"
-            f"<b>Berakhir:</b> <code>{end_label} WIB</code>\n"
+            f"⚠️ <b>Expiring Tomorrow (H-1)</b>\n"
+            f"<code>{form_no}</code> · <b>{owner}</b>\n"
+            f"<b>{job}</b>\n\n"
+            f"⏰ <b>Berakhir:</b> <code>{end_label} WIB</code>\n"
+            f"👉 Perpanjang izin jika pekerjaan berlanjut, atau lakukan close-out <b>Pengawas K3</b> setelah selesai.\n"
             f"🔗 <a href=\"{url}\">Buka Detail</a>"
         )
         notified.add("24h")
         changed = True
     elif hours_left <= 0 and "overdue" not in notified:
         send_telegram(
-            f"🚨 <b>Permit Expired — Pengawas K3 Close-Out Needed</b>\n"
-            f"<b>No. Form:</b> <code>{form_no}</code>\n"
-            f"<b>Pekerjaan:</b> {job}\n"
-            f"<b>Pengawas:</b> {owner}\n"
-            f"<b>Berakhir:</b> <code>{end_label} WIB</code>\n"
-            f"Status masih <code>In Progress</code>. Segera selesaikan approval <b>Pengawas K3</b>.\n"
+            f"🚨 <b>Overdue Close-Out — Pengawas K3 Needed</b>\n"
+            f"<code>{form_no}</code> · <b>{owner}</b>\n"
+            f"<b>{job}</b>\n\n"
+            f"⏰ <b>Berakhir:</b> <code>{end_label} WIB</code> <i>(status masih <code>In Progress</code>)</i>\n"
+            f"👉 Segera selesaikan approval penutupan oleh <b>Pengawas K3</b>.\n"
             f"🔗 <a href=\"{url}\">Buka Detail</a>"
         )
         notified.add("overdue")
@@ -266,24 +265,60 @@ def maybe_send_morning_digest(state: dict, config: dict) -> bool:
 
     active_permits = [v for v in state.values() if not v.get("archived")]
     in_progress = [v for v in active_permits if str(v.get("status") or "").strip().lower() == "in progress"]
-    waiting = [v for v in active_permits if str(v.get("status") or "").strip().lower() not in {"in progress", "approved", "done"}]
+    waiting = [
+        v for v in active_permits
+        if str(v.get("status") or "").strip().lower() not in {"in progress", "approved", "done"}
+    ]
 
-    lines = [f"☀️ <b>Morning Field Digest — {today_str} (07:00 WIB)</b>\n"]
-
-    lines.append(f"🟢 <b>Active on Site ({len(in_progress)})</b>")
-    if not in_progress:
-        lines.append("• None")
+    action_needed = []
+    healthy_active = []
     for p in sorted(in_progress, key=lambda x: str(x.get("account_label") or "")):
-        form_no = esc(p.get("nomor_formulir") or p.get("id"))
-        owner = esc(p.get("account_label") or p.get("pengawas") or "-")
-        job = esc((p.get("nama_pekerjaan") or "-")[:55])
         end_dt = parse_wib_dt(p.get("tgl_selesai", ""))
         if end_dt:
-            rem_days = (end_dt - now).total_seconds() / 86400.0
-            badge = "⚠️ Overdue Close-Out" if rem_days <= 0 else f"{max(1, int(rem_days + 0.99))}d left"
+            rem_sec = (end_dt - now).total_seconds()
+            if rem_sec <= 48 * 3600:
+                if rem_sec <= 0:
+                    overdue_d = max(1, int((-rem_sec) // 86400))
+                    badge = f"Overdue Close-Out ({overdue_d}d)"
+                elif rem_sec <= 24 * 3600:
+                    badge = "Ends today"
+                else:
+                    badge = "Expiring in 2d"
+                action_needed.append((p, badge))
+            else:
+                days_left = max(1, int((rem_sec + 86399) // 86400))
+                healthy_active.append((p, f"{days_left}d left"))
         else:
-            badge = "Active"
-        lines.append(f"• <code>{form_no}</code> ({owner}) — {badge}\n  {job}")
+            healthy_active.append((p, "Active"))
+
+    pills = []
+    if action_needed:
+        pills.append(f"{len(action_needed)} Action Needed")
+    pills.append(f"{len(healthy_active)} Active")
+    pills.append(f"{len(waiting)} Waiting")
+
+    lines = [
+        f"☀️ <b>Morning Field Digest — {now.strftime('%d %b %Y')}</b>",
+        f"<code>{' · '.join(pills)}</code>\n",
+    ]
+
+    if action_needed:
+        lines.append(f"🚨 <b>Action Needed ({len(action_needed)})</b>")
+        for p, badge in action_needed:
+            form_no = esc(p.get("nomor_formulir") or p.get("id"))
+            owner = esc(p.get("account_label") or p.get("pengawas") or "-")
+            job = esc((p.get("nama_pekerjaan") or "-")[:60])
+            lines.append(f"• <code>{form_no}</code> (<b>{owner}</b>) — <b>{badge}</b>\n  {job}")
+        lines.append("")
+
+    lines.append(f"🟢 <b>Active on Site ({len(healthy_active)})</b>")
+    if not healthy_active:
+        lines.append("• None")
+    for p, badge in healthy_active:
+        form_no = esc(p.get("nomor_formulir") or p.get("id"))
+        owner = esc(p.get("account_label") or p.get("pengawas") or "-")
+        job = esc((p.get("nama_pekerjaan") or "-")[:60])
+        lines.append(f"• <code>{form_no}</code> (<b>{owner}</b>) — <code>{badge}</code>\n  {job}")
 
     lines.append(f"\n⏳ <b>Waiting Approval ({len(waiting)})</b>")
     if not waiting:
@@ -292,7 +327,15 @@ def maybe_send_morning_digest(state: dict, config: dict) -> bool:
         form_no = esc(p.get("nomor_formulir") or p.get("id"))
         owner = esc(p.get("account_label") or p.get("pengawas") or "-")
         pending_role = esc(p.get("pending_role") or "Pending")
-        lines.append(f"• <code>{form_no}</code> ({owner}) → <b>{pending_role}</b>")
+        wait_tag = ""
+        since_dt = parse_wib_dt(p.get("pending_since", ""))
+        if since_dt:
+            hrs = int((now - since_dt).total_seconds() // 3600)
+            if hrs >= 24:
+                wait_tag = f" <i>({hrs // 24}d {hrs % 24}h)</i>"
+            elif hrs >= 1:
+                wait_tag = f" <i>({hrs}h)</i>"
+        lines.append(f"• <code>{form_no}</code> (<b>{owner}</b>) → <b>{pending_role}</b>{wait_tag}")
 
     send_telegram("\n".join(lines))
     config["last_digest_date"] = today_str
@@ -303,19 +346,20 @@ def is_pdf_ready_status(status: str) -> bool:
     return str(status or '').strip().lower() in {'in progress', 'approved', 'done'}
 
 
-def build_pdf_caption(detail: dict) -> str:
-    form_no = esc(detail.get('nomor_formulir', '-'))
-    job = esc(detail.get('nama_pekerjaan', '-'))
-    owner = esc(detail.get('account_label') or detail.get('pengawas') or '-')
-    start_dt = str(detail.get('tgl_mulai') or '-').strip()
-    end_dt = str(detail.get('tgl_selesai') or '-').strip()
-    period = f'{esc(start_dt[:16])} → {esc(end_dt[:16])}' if start_dt != '-' and end_dt != '-' else '-'
+def build_pdf_caption(entry: dict) -> str:
+    form_no = esc(entry.get("nomor_formulir") or entry.get("id") or "-")
+    job = esc(entry.get("nama_pekerjaan") or "-")
+    owner = esc(entry.get("account_label") or entry.get("pengawas") or "-")
+    s_dt = parse_wib_dt(entry.get("tgl_mulai", ""))
+    e_dt = parse_wib_dt(entry.get("tgl_selesai", ""))
+    if s_dt and e_dt:
+        period = f"\n📅 Berlaku: <code>{s_dt.strftime('%d %b %Y')} – {e_dt.strftime('%d %b %Y')}</code>"
+    else:
+        period = ""
     return (
-        f'📄 <b>Working Permit PDF</b>\n'
-        f'<b>No. Form:</b> <code>{form_no}</code>\n'
-        f'<b>Pekerjaan:</b> {job}\n'
-        f'<b>Pengawas:</b> {owner}\n'
-        f'<b>Masa Berlaku:</b> <code>{period}</code>'
+        f"📄 <b>Working Permit PDF</b>\n"
+        f"<code>{form_no}</code> · <b>{owner}</b>\n"
+        f"<b>{job}</b>{period}"
     )
 
 
@@ -1263,11 +1307,23 @@ async def async_main() -> None:
             if maybe_send_morning_digest(_st, _cfg):
                 Path('config.json').write_text(json.dumps(_cfg, indent=2) + '\n', encoding='utf-8')
         if _cmd in {'check', 'check_user'}:
+            _now = wib_now()
             _active = [v for v in _st.values() if not v.get('archived')]
+            _ok, _ov, _wt = 0, 0, 0
+            for _p in _active:
+                _s = str(_p.get('status') or '').strip().lower()
+                if _s == 'in progress':
+                    _ed = parse_wib_dt(_p.get('tgl_selesai', ''))
+                    if _ed and _ed <= _now:
+                        _ov += 1
+                    else:
+                        _ok += 1
+                elif _s not in {'approved', 'done'}:
+                    _wt += 1
             _scope = esc(_tgt) if _cmd == 'check_user' and _tgt else 'all accounts'
             send_telegram(
-                f'✅ <b>Live Check Complete</b> ({_scope})\n'
-                f'Active permits tracked: <b>{len(_active)}</b> • New updates: <b>{len(notifications)}</b>'
+                f'✅ <b>Live Check Complete</b> <i>({_scope})</i>\n'
+                f'🟢 <code>{_ok} Active</code> · 🚨 <code>{_ov} Overdue</code> · ⏳ <code>{_wt} Waiting</code> · 🔔 <code>{sent} New Updates</code>'
             )
 
         if EVENT_NAME == "repository_dispatch" and CMD_NAME in {"check", "check_user"} and not notifications:
