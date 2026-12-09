@@ -89,7 +89,7 @@ def save_json(path: str, data) -> None:
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
 
-def send_telegram(message: str) -> None:
+def send_telegram(message: str, reply_markup: dict | None = None) -> None:
     import time
     url = f'https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage'
     payload = {
@@ -98,6 +98,8 @@ def send_telegram(message: str) -> None:
         'parse_mode': 'HTML',
         'disable_web_page_preview': True,
     }
+    if reply_markup:
+        payload['reply_markup'] = reply_markup
     for attempt in range(1, 4):
         try:
             resp = requests.post(url, json=payload, timeout=20)
@@ -110,6 +112,71 @@ def send_telegram(message: str) -> None:
             print(f'Telegram send attempt {attempt}/3 failed: {e}', flush=True)
         if attempt < 3:
             time.sleep(attempt * 2)
+
+
+def send_telegram_document(
+    file_bytes: bytes,
+    filename: str,
+    caption: str = '',
+    reply_markup: dict | None = None,
+) -> bool:
+    import time
+    url = f'https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendDocument'
+    data = {
+        'chat_id': TELEGRAM_CHAT_ID,
+        'parse_mode': 'HTML',
+    }
+    if caption:
+        data['caption'] = caption
+    if reply_markup:
+        data['reply_markup'] = json.dumps(reply_markup)
+    for attempt in range(1, 4):
+        try:
+            files = {'document': (filename, file_bytes, 'application/pdf')}
+            resp = requests.post(url, data=data, files=files, timeout=45)
+            if resp.ok:
+                return True
+            print(f'Telegram sendDocument error ({resp.status_code}): {resp.text}', flush=True)
+            if resp.status_code < 500:
+                return False
+        except requests.RequestException as e:
+            print(f'Telegram sendDocument attempt {attempt}/3 failed: {e}', flush=True)
+        if attempt < 3:
+            time.sleep(attempt * 2)
+    return False
+
+
+def build_pdf_filename(detail: dict) -> str:
+    form_no = str(detail.get('nomor_formulir') or '').strip()
+    if form_no and form_no != '-':
+        safe = re.sub(r'[^A-Za-z0-9._-]+', '-', form_no).strip('-')
+        if safe:
+            return f'WP_{safe}.pdf'
+    return f"Working_Permit-{detail.get('id', 'permit')}.pdf"
+
+
+def build_pdf_caption(detail: dict) -> str:
+    form_no = esc(detail.get('nomor_formulir', '-'))
+    job = esc(detail.get('nama_pekerjaan', '-'))
+    owner = esc(detail.get('account_label') or detail.get('pengawas') or '-')
+    return f'📄 <b>Working Permit PDF</b>\n<b>No. Form:</b> <code>{form_no}</code>\n<b>Pekerjaan:</b> {job}\n<b>Pengawas:</b> {owner}'
+
+
+async def fetch_permit_pdf(context, permit_id: str) -> bytes | None:
+    pdf_url = f'{BASE_URL}/working_permit_pdf/{permit_id}'
+    try:
+        resp = await context.request.get(pdf_url, timeout=45000)
+        if not resp.ok:
+            print(f'[pdf:{permit_id}] HTTP {resp.status} from {pdf_url}', flush=True)
+            return None
+        data = await resp.body()
+        if not data.startswith(b'%PDF'):
+            print(f'[pdf:{permit_id}] Response was not a valid PDF ({len(data)} bytes)', flush=True)
+            return None
+        return data
+    except Exception as e:
+        print(f'[pdf:{permit_id}] Fetch error: {e}', flush=True)
+        return None
 
 def esc(text: str) -> str:
     return html.escape(str(text or '-'))
@@ -595,6 +662,98 @@ async def handle_watch_command(browser, accounts: list[dict], config: dict, stat
     return True
 
 
+async def handle_pdf_command(browser, accounts: list[dict], config: dict, state: dict, target: str) -> bool:
+    def _norm(s: str) -> str:
+        return re.sub(r'\s+', '', str(s or '')).lower()
+
+    raw = target.strip()
+    target_norm = _norm(raw)
+    matched_pid = None
+    state_changed = False
+
+    m = re.search(r'/working_permits/([A-Za-z0-9_-]+)', raw)
+    if m and m.group(1) in state:
+        matched_pid = m.group(1)
+    elif raw in state:
+        matched_pid = raw
+    else:
+        for pid, entry in state.items():
+            if _norm(entry.get('nomor_formulir', '')) == target_norm:
+                matched_pid = pid
+                break
+        if not matched_pid and '/' not in raw:
+            for pid, entry in state.items():
+                if target_norm and target_norm in _norm(entry.get('nama_pekerjaan', '')):
+                    matched_pid = pid
+                    break
+
+    if not matched_pid:
+        detail = await find_permit_across_accounts(browser, accounts, raw, config, state)
+        if not detail:
+            send_telegram(
+                f'❌ Could not find permit <code>{esc(raw)}</code> to export PDF.\n'
+                f'Try sending the exact form number or full permit URL.'
+            )
+            return False
+        matched_pid = detail['id']
+        existing = state.get(matched_pid, {})
+        terminal = is_terminal_status(detail['status'])
+        state[matched_pid] = {
+            **detail,
+            'account_label': detail.get('account_label') or existing.get('account_label', ''),
+            'pengawas': detail.get('pengawas') or existing.get('pengawas', ''),
+            'pinned': existing.get('pinned', False),
+            'archived': terminal,
+            'last_checked': datetime.now(timezone.utc).isoformat(),
+        }
+        state_changed = True
+
+    entry = state[matched_pid]
+    preferred_label = str(entry.get('account_label') or '').strip().lower()
+    ordered_accounts = sorted(
+        accounts,
+        key=lambda a: 0 if a['label'].lower() == preferred_label else 1,
+    )
+
+    context = await new_fast_context(browser)
+    page = await context.new_page()
+    try:
+        acc = ordered_accounts[0]
+        await login_portal(page, acc['user'], acc['pass'])
+        pdf_bytes = await fetch_permit_pdf(context, matched_pid)
+        if not pdf_bytes:
+            fresh = await parse_detail_page(page, entry.get('url') or f'{BASE_URL}/working_permits/{matched_pid}')
+            if fresh.get('status') != entry.get('status'):
+                state[matched_pid] = {
+                    **entry,
+                    **fresh,
+                    'archived': is_terminal_status(fresh.get('status', '')),
+                    'last_checked': datetime.now(timezone.utc).isoformat(),
+                }
+                entry = state[matched_pid]
+                state_changed = True
+            pdf_bytes = await fetch_permit_pdf(context, matched_pid)
+
+        if not pdf_bytes:
+            send_telegram(
+                f'⚠️ PDF is not available yet for <code>{esc(entry.get("nomor_formulir", matched_pid))}</code>.\n'
+                f'Current status: <code>{esc(entry.get("status", "Unknown"))}</code> (PDF export is only available after final approval).'
+            )
+            return state_changed
+
+        send_telegram_document(
+            pdf_bytes,
+            build_pdf_filename(entry),
+            caption=build_pdf_caption(entry),
+        )
+        return state_changed
+    finally:
+        try:
+            await context.close()
+        except Exception:
+            pass
+
+
 def evaluate_permit_update(
     detail: dict,
     existing: dict | None,
@@ -726,7 +885,29 @@ async def scan_account_worker(
                 state[pid] = updated_entry
                 if changed:
                     local_changed = True
-                local_notifications.extend(notes)
+                just_approved = (
+                    existing is not None
+                    and not is_terminal_status(existing.get("status", ""))
+                    and str(updated_entry.get("status", "")).strip().lower() in {"approved", "done"}
+                )
+                if just_approved and notes:
+                    pdf_bytes = await fetch_permit_pdf(context, pid)
+                    redownload_kb = {
+                        "inline_keyboard": [[{"text": "📥 Re-download PDF", "callback_data": f"pdf:{pid}"}]]
+                    }
+                    for n_idx, n in enumerate(notes):
+                        if n_idx == len(notes) - 1:
+                            local_notifications.append({
+                                "text": n,
+                                "reply_markup": redownload_kb,
+                                "pdf_bytes": pdf_bytes,
+                                "pdf_filename": build_pdf_filename(updated_entry),
+                                "pdf_caption": build_pdf_caption(updated_entry),
+                            })
+                        else:
+                            local_notifications.append(n)
+                else:
+                    local_notifications.extend(notes)
         except Exception as e:
             print(f"[{acc['label']}] Error scanning account: {e}", flush=True)
             local_notifications.append(f"⚠️ <b>Inspekta Login/Scan Warning ({esc(acc['label'])})</b>\n<code>{esc(e)}</code>")
@@ -762,6 +943,14 @@ async def async_main() -> None:
             browser = await p.chromium.launch(channel="chrome", headless=True)
         except Exception:
             browser = await p.chromium.launch(headless=True)
+
+        if EVENT_NAME == "repository_dispatch" and CMD_NAME == "pdf" and CMD_TARGET:
+            print(f"Fetching approved permit PDF for: {CMD_TARGET}", flush=True)
+            state_changed = await handle_pdf_command(browser, accounts, config, state, CMD_TARGET)
+            await browser.close()
+            if state_changed:
+                save_json(STATE_FILE, state)
+            return
 
         if EVENT_NAME == "repository_dispatch" and CMD_NAME == "watch" and CMD_TARGET:
             print(
@@ -838,8 +1027,17 @@ async def async_main() -> None:
                 f"Tracking <b>{active_count}</b> active permit(s) across {len(accounts)} account(s)."
             )
     else:
-        for msg in notifications:
-            send_telegram(msg)
+        for item in notifications:
+            if isinstance(item, dict):
+                send_telegram(item["text"], reply_markup=item.get("reply_markup"))
+                if item.get("pdf_bytes"):
+                    send_telegram_document(
+                        item["pdf_bytes"],
+                        item["pdf_filename"],
+                        caption=item.get("pdf_caption", ""),
+                    )
+            else:
+                send_telegram(item)
         print(f"Sent {len(notifications)} Telegram notification(s).")
 
         if EVENT_NAME == "repository_dispatch" and CMD_NAME in {"check", "check_user"} and not notifications:
