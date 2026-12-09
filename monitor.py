@@ -1250,6 +1250,25 @@ async def async_main() -> None:
             else:
                 send_telegram(item)
         print(f"Sent {len(notifications)} Telegram notification(s).")
+        _evt = os.environ.get('GITHUB_EVENT_NAME', '')
+        _cmd = (os.environ.get('CMD_NAME') or (__import__('sys').argv[1] if len(__import__('sys').argv) > 1 else '')).strip()
+        _tgt = (os.environ.get('CMD_TARGET') or (__import__('sys').argv[2] if len(__import__('sys').argv) > 2 else '')).strip()
+        _st = locals().get('state')
+        if not isinstance(_st, dict):
+            _st = json.loads(Path('state.json').read_text(encoding='utf-8')) if Path('state.json').exists() else {}
+        _cfg = locals().get('config')
+        if not isinstance(_cfg, dict):
+            _cfg = json.loads(Path('config.json').read_text(encoding='utf-8')) if Path('config.json').exists() else {}
+        if _evt != 'repository_dispatch' or _cmd == 'check':
+            if maybe_send_morning_digest(_st, _cfg):
+                Path('config.json').write_text(json.dumps(_cfg, indent=2) + '\n', encoding='utf-8')
+        if _cmd in {'check', 'check_user'}:
+            _active = [v for v in _st.values() if not v.get('archived')]
+            _scope = esc(_tgt) if _cmd == 'check_user' and _tgt else 'all accounts'
+            send_telegram(
+                f'✅ <b>Live Check Complete</b> ({_scope})\n'
+                f'Active permits tracked: <b>{len(_active)}</b> • New updates: <b>{len(notifications)}</b>'
+            )
 
         if EVENT_NAME == "repository_dispatch" and CMD_NAME in {"check", "check_user"} and not notifications:
             active_count = sum(1 for p in state.values() if not p.get("archived", False))
