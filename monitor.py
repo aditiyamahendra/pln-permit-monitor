@@ -170,13 +170,50 @@ def wib_now() -> datetime:
     return datetime.now(WIB)
 
 
-def parse_wib_dt(dt_str: str) -> datetime | None:
-    s = str(dt_str or "").strip()
-    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+def parse_wib_dt(val: str):
+    s = str(val or "").strip()
+    if not s or s == "-":
+        return None
+
+    tz = wib_now().tzinfo
+    def _build(y, mo, d, hh=0, mm=0, ss=0):
         try:
-            return datetime.strptime(s[: len(fmt)], fmt).replace(tzinfo=WIB)
+            dt = datetime(int(y), int(mo), int(d), int(hh), int(mm), int(ss))
+            return dt.replace(tzinfo=tz) if tz else dt
         except ValueError:
-            continue
+            return None
+
+    # 1. YYYY-MM-DD or YYYY/MM/DD
+    m = re.match(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?", s)
+    if m:
+        return _build(m.group(1), m.group(2), m.group(3), m.group(4) or 0, m.group(5) or 0, m.group(6) or 0)
+
+    # 2. DD-MM-YYYY or DD/MM/YYYY
+    m = re.match(r"^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?", s)
+    if m:
+        return _build(m.group(3), m.group(2), m.group(1), m.group(4) or 0, m.group(5) or 0, m.group(6) or 0)
+
+    # 3. DD Mon YYYY (English & Indonesian month names)
+    months = {
+        "jan": 1, "januari": 1, "january": 1,
+        "feb": 2, "februari": 2, "february": 2,
+        "mar": 3, "maret": 3, "march": 3,
+        "apr": 4, "april": 4,
+        "mei": 5, "may": 5,
+        "jun": 6, "juni": 6, "june": 6,
+        "jul": 7, "juli": 7, "july": 7,
+        "agu": 8, "agt": 8, "agustus": 8, "aug": 8, "august": 8,
+        "sep": 9, "sept": 9, "september": 9,
+        "okt": 10, "oktober": 10, "oct": 10, "october": 10,
+        "nov": 11, "nop": 11, "november": 11, "nopember": 11,
+        "des": 12, "desember": 12, "dec": 12, "december": 12,
+    }
+    m = re.match(r"^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?", s)
+    if m:
+        mo = months.get(m.group(2).lower())
+        if mo:
+            return _build(m.group(3), mo, m.group(1), m.group(4) or 0, m.group(5) or 0, m.group(6) or 0)
+
     return None
 
 
@@ -326,16 +363,34 @@ def maybe_send_morning_digest(state: dict, config: dict) -> bool:
     for p in sorted(waiting, key=lambda x: str(x.get("account_label") or "")):
         form_no = esc(p.get("nomor_formulir") or p.get("id"))
         owner = esc(p.get("account_label") or p.get("pengawas") or "-")
-        pending_role = esc(p.get("pending_role") or "Pending")
+        job = esc((p.get("nama_pekerjaan") or "-")[:60])
+
+        approvals = p.get("approvals") or []
+        next_stage = next((a for a in approvals if a.get("state") != "approved"), None)
+        done_cnt = sum(1 for a in approvals if a.get("state") == "approved")
+        tot_cnt = len(approvals)
+
+        role_name = (
+            p.get("pending_role")
+            or (next_stage.get("role") or next_stage.get("key") if next_stage else "")
+            or p.get("status")
+            or "Pending"
+        )
+        progress_tag = f" ({done_cnt}/{tot_cnt})" if tot_cnt else ""
+
         wait_tag = ""
-        since_dt = parse_wib_dt(p.get("pending_since", ""))
+        since_dt = parse_wib_dt(p.get("pending_since") or p.get("last_changed") or p.get("first_seen") or "")
         if since_dt:
             hrs = int((now - since_dt).total_seconds() // 3600)
             if hrs >= 24:
                 wait_tag = f" <i>({hrs // 24}d {hrs % 24}h)</i>"
             elif hrs >= 1:
                 wait_tag = f" <i>({hrs}h)</i>"
-        lines.append(f"• <code>{form_no}</code> (<b>{owner}</b>) → <b>{pending_role}</b>{wait_tag}")
+
+        lines.append(
+            f"• <code>{form_no}</code> (<b>{owner}</b>) → <b>{esc(role_name)}{progress_tag}</b>{wait_tag}\n"
+            f"  {job}"
+        )
 
     send_telegram("\n".join(lines))
     config["last_digest_date"] = today_str
