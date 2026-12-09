@@ -115,35 +115,42 @@ def send_telegram(message: str, reply_markup: dict | None = None) -> None:
 
 
 def send_telegram_document(
-    file_bytes: bytes,
+    pdf_bytes: bytes,
     filename: str,
-    caption: str = '',
+    caption: str = "",
     reply_markup: dict | None = None,
-) -> bool:
-    import time
-    url = f'https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendDocument'
-    data = {
-        'chat_id': TELEGRAM_CHAT_ID,
-        'parse_mode': 'HTML',
-    }
-    if caption:
-        data['caption'] = caption
-    if reply_markup:
-        data['reply_markup'] = json.dumps(reply_markup)
-    for attempt in range(1, 4):
+) -> str | None:
+    token = os.environ.get("TELEGRAM_TOKEN", "").strip()
+    chat_ids = [c.strip() for c in os.environ.get("TELEGRAM_CHAT_ID", "").split(",") if c.strip()]
+    if not token or not chat_ids:
+        print("[telegram] Missing TELEGRAM_TOKEN or TELEGRAM_CHAT_ID; skipping PDF upload.")
+        return None
+
+    cached_file_id = None
+    url = f"https://api.telegram.org/bot{token}/sendDocument"
+    for cid in chat_ids:
+        data = {"chat_id": cid, "parse_mode": "HTML"}
+        if caption:
+            data["caption"] = caption
+        if reply_markup:
+            data["reply_markup"] = json.dumps(reply_markup)
         try:
-            files = {'document': (filename, file_bytes, 'application/pdf')}
-            resp = requests.post(url, data=data, files=files, timeout=45)
-            if resp.ok:
-                return True
-            print(f'Telegram sendDocument error ({resp.status_code}): {resp.text}', flush=True)
-            if resp.status_code < 500:
-                return False
-        except requests.RequestException as e:
-            print(f'Telegram sendDocument attempt {attempt}/3 failed: {e}', flush=True)
-        if attempt < 3:
-            time.sleep(attempt * 2)
-    return False
+            if cached_file_id:
+                data["document"] = cached_file_id
+                resp = requests.post(url, data=data, timeout=30)
+            else:
+                files = {"document": (filename, pdf_bytes, "application/pdf")}
+                resp = requests.post(url, data=data, files=files, timeout=45)
+            rj = resp.json()
+            if rj.get("ok"):
+                fid = rj.get("result", {}).get("document", {}).get("file_id")
+                if fid and not cached_file_id:
+                    cached_file_id = fid
+            else:
+                print(f"[telegram] sendDocument failed for {cid}: {rj}")
+        except Exception as e:
+            print(f"[telegram] sendDocument error for {cid}: {e}")
+    return cached_file_id
 
 
 def build_pdf_filename(detail: dict) -> str:
@@ -153,6 +160,142 @@ def build_pdf_filename(detail: dict) -> str:
         if safe:
             return f'WP_{safe}.pdf'
     return f"Working_Permit-{detail.get('id', 'permit')}.pdf"
+
+
+WIB = timezone(timedelta(hours=7))
+
+
+def wib_now() -> datetime:
+    return datetime.now(WIB)
+
+
+def parse_wib_dt(dt_str: str) -> datetime | None:
+    s = str(dt_str or "").strip()
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(s[: len(fmt)], fmt).replace(tzinfo=WIB)
+        except ValueError:
+            continue
+    return None
+
+
+def get_session_path(username: str) -> Path:
+    safe = re.sub(r"[^a-zA-Z0-9_.-]", "_", str(username or "default"))
+    return Path(".sessions") / f"{safe}.json"
+
+
+def update_pending_tracker(existing: dict | None, entry: dict) -> None:
+    approvals = entry.get("approvals") or []
+    next_pending = next((a.get("role") or a.get("key") for a in approvals if a.get("state") != "approved"), "")
+    entry["pending_role"] = next_pending
+    if not next_pending:
+        entry["pending_since"] = ""
+        return
+    if existing and existing.get("pending_role") == next_pending and existing.get("pending_since"):
+        entry["pending_since"] = existing["pending_since"]
+    else:
+        entry["pending_since"] = wib_now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def check_expiry_and_closeout_alerts(entry: dict) -> bool:
+    if str(entry.get("status") or "").strip().lower() != "in progress":
+        return False
+    end_dt = parse_wib_dt(entry.get("tgl_selesai", ""))
+    if not end_dt:
+        return False
+
+    now = wib_now()
+    hours_left = (end_dt - now).total_seconds() / 3600.0
+    notified = set(entry.get("notified_alerts") or [])
+    changed = False
+
+    form_no = esc(entry.get("nomor_formulir") or entry.get("id") or "-")
+    job = esc(entry.get("nama_pekerjaan") or "-")
+    owner = esc(entry.get("account_label") or entry.get("pengawas") or "-")
+    end_label = esc(str(entry.get("tgl_selesai"))[:16])
+    url = esc(entry.get("url") or BASE_URL)
+
+    if 24 < hours_left <= 48 and "48h" not in notified:
+        send_telegram(
+            f"⏳ <b>Permit Expiring in ~2 Days (H-2)</b>\n"
+            f"<b>No. Form:</b> <code>{form_no}</code>\n"
+            f"<b>Pekerjaan:</b> {job}\n"
+            f"<b>Pengawas:</b> {owner}\n"
+            f"<b>Berakhir:</b> <code>{end_label} WIB</code>\n"
+            f"🔗 <a href=\"{url}\">Buka Detail</a>"
+        )
+        notified.add("48h")
+        changed = True
+    elif 0 < hours_left <= 24 and "24h" not in notified:
+        send_telegram(
+            f"⚠️ <b>Permit Expiring Within 24 Hours (H-1)</b>\n"
+            f"<b>No. Form:</b> <code>{form_no}</code>\n"
+            f"<b>Pekerjaan:</b> {job}\n"
+            f"<b>Pengawas:</b> {owner}\n"
+            f"<b>Berakhir:</b> <code>{end_label} WIB</code>\n"
+            f"🔗 <a href=\"{url}\">Buka Detail</a>"
+        )
+        notified.add("24h")
+        changed = True
+    elif hours_left <= 0 and "overdue" not in notified:
+        send_telegram(
+            f"🚨 <b>Permit Expired — Pengawas K3 Close-Out Needed</b>\n"
+            f"<b>No. Form:</b> <code>{form_no}</code>\n"
+            f"<b>Pekerjaan:</b> {job}\n"
+            f"<b>Pengawas:</b> {owner}\n"
+            f"<b>Berakhir:</b> <code>{end_label} WIB</code>\n"
+            f"Status masih <code>In Progress</code>. Segera selesaikan approval <b>Pengawas K3</b>.\n"
+            f"🔗 <a href=\"{url}\">Buka Detail</a>"
+        )
+        notified.add("overdue")
+        changed = True
+
+    if changed:
+        entry["notified_alerts"] = sorted(notified)
+    return changed
+
+
+def maybe_send_morning_digest(state: dict, config: dict) -> bool:
+    now = wib_now()
+    if now.hour < 7:
+        return False
+    today_str = now.strftime("%Y-%m-%d")
+    if config.get("last_digest_date") == today_str:
+        return False
+
+    active_permits = [v for v in state.values() if not v.get("archived")]
+    in_progress = [v for v in active_permits if str(v.get("status") or "").strip().lower() == "in progress"]
+    waiting = [v for v in active_permits if str(v.get("status") or "").strip().lower() not in {"in progress", "approved", "done"}]
+
+    lines = [f"☀️ <b>Morning Field Digest — {today_str} (07:00 WIB)</b>\n"]
+
+    lines.append(f"🟢 <b>Active on Site ({len(in_progress)})</b>")
+    if not in_progress:
+        lines.append("• None")
+    for p in sorted(in_progress, key=lambda x: str(x.get("account_label") or "")):
+        form_no = esc(p.get("nomor_formulir") or p.get("id"))
+        owner = esc(p.get("account_label") or p.get("pengawas") or "-")
+        job = esc((p.get("nama_pekerjaan") or "-")[:55])
+        end_dt = parse_wib_dt(p.get("tgl_selesai", ""))
+        if end_dt:
+            rem_days = (end_dt - now).total_seconds() / 86400.0
+            badge = "⚠️ Overdue Close-Out" if rem_days <= 0 else f"{max(1, int(rem_days + 0.99))}d left"
+        else:
+            badge = "Active"
+        lines.append(f"• <code>{form_no}</code> ({owner}) — {badge}\n  {job}")
+
+    lines.append(f"\n⏳ <b>Waiting Approval ({len(waiting)})</b>")
+    if not waiting:
+        lines.append("• None")
+    for p in sorted(waiting, key=lambda x: str(x.get("account_label") or "")):
+        form_no = esc(p.get("nomor_formulir") or p.get("id"))
+        owner = esc(p.get("account_label") or p.get("pengawas") or "-")
+        pending_role = esc(p.get("pending_role") or "Pending")
+        lines.append(f"• <code>{form_no}</code> ({owner}) → <b>{pending_role}</b>")
+
+    send_telegram("\n".join(lines))
+    config["last_digest_date"] = today_str
+    return True
 
 
 def is_pdf_ready_status(status: str) -> bool:
@@ -203,16 +346,32 @@ def matches_any(text: str, keywords: list[str]) -> bool:
 def extract_permit_id(url: str) -> str:
     return url.rstrip('/').split('/')[-1]
 
-async def login_portal(page, username: str=PORTAL_USER, password: str=PORTAL_PASS) -> None:
+async def login_portal(page, username: str, password: str, session_path: Path | None = None) -> None:
     await goto_retry(page, BASE_URL)
-    await page.locator('input[name="username"]').fill(username)
+    await page.wait_for_timeout(800)
+
+    user_input = page.locator('input[name="username"]')
+    if await user_input.count() == 0:
+        swal = page.locator("button.swal2-confirm").first
+        if await swal.is_visible():
+            await swal.click()
+        return
+
+    await user_input.fill(username)
     await page.locator('input[name="password"]').fill(password)
     await page.locator('button[type="submit"]').first.click()
-    await page.wait_for_load_state('networkidle', timeout=60000)
-    swal_btn = page.locator('button.swal2-confirm').first
-    if await swal_btn.is_visible():
-        await swal_btn.click()
-        await page.wait_for_timeout(500)
+    await page.wait_for_load_state("networkidle", timeout=65000)
+    swal = page.locator("button.swal2-confirm").first
+    if await swal.is_visible():
+        await swal.click()
+
+    if session_path:
+        try:
+            session_path.parent.mkdir(parents=True, exist_ok=True)
+            await page.context.storage_state(path=str(session_path))
+        except Exception as e:
+            print(f"[session] Could not save storage state: {e}")
+
 
 async def parse_detail_page(page, url: str) -> dict:
     await goto_retry(page, url)
@@ -476,7 +635,11 @@ async def collect_account_permits(page, max_pages: int = 10, lookback_days: int 
 
 
 async def new_fast_context(browser):
-    context = await browser.new_context(viewport={"width": 1366, "height": 768})
+    sess_file = get_session_path(acc['user'])
+    ctx_kwargs = {'viewport': {'width': 1366, 'height': 768}}
+    if sess_file.exists():
+        ctx_kwargs['storage_state'] = str(sess_file)
+    context = await browser.new_context(**ctx_kwargs)
     context.set_default_timeout(30000)
     await context.route(
         "**/*",
@@ -534,7 +697,7 @@ async def find_permit_across_accounts(browser, accounts: list[dict], target: str
             context = await new_fast_context(browser)
             page = await context.new_page()
             try:
-                await login_portal(page, acc["user"], acc["pass"])
+                await login_portal(page, acc["user"], acc["pass"], get_session_path(acc["user"]))
 
                 if is_direct_url:
                     m = re.search(
@@ -732,7 +895,7 @@ async def handle_pdf_command(browser, accounts: list[dict], config: dict, state:
     page = await context.new_page()
     try:
         acc = ordered_accounts[0]
-        await login_portal(page, acc['user'], acc['pass'])
+        await login_portal(page, acc['user'], acc['pass'], get_session_path(acc['user']))
         pdf_bytes = await fetch_permit_pdf(context, matched_pid)
         if not pdf_bytes:
             fresh = await parse_detail_page(page, entry.get('url') or f'{BASE_URL}/working_permits/{matched_pid}')
@@ -754,11 +917,14 @@ async def handle_pdf_command(browser, accounts: list[dict], config: dict, state:
             )
             return state_changed
 
-        send_telegram_document(
+        cached_fid = send_telegram_document(
             pdf_bytes,
             build_pdf_filename(entry),
             caption=build_pdf_caption(entry),
         )
+        if cached_fid:
+            entry['pdf_file_id'] = cached_fid
+            state_changed = True
         return state_changed
     except Exception as e:
         print(f"[pdf:{matched_pid}] Error: {e}", flush=True)
@@ -875,7 +1041,7 @@ async def scan_account_worker(
         page = await context.new_page()
         try:
             print(f"[{acc['label']}] Logging into Inspekta...", flush=True)
-            await login_portal(page, acc["user"], acc["pass"])
+            await login_portal(page, acc["user"], acc["pass"], get_session_path(acc["user"]))
             permits = await collect_account_permits(
                 page,
                 max_pages=int(config.get("max_scan_pages", 10)),
@@ -905,6 +1071,14 @@ async def scan_account_worker(
                 state[pid] = updated_entry
                 if changed:
                     local_changed = True
+                if existing:
+                    if existing.get("pdf_file_id") and not updated_entry.get("pdf_file_id"):
+                        updated_entry["pdf_file_id"] = existing["pdf_file_id"]
+                    if existing.get("notified_alerts") and not updated_entry.get("notified_alerts"):
+                        updated_entry["notified_alerts"] = existing["notified_alerts"]
+                update_pending_tracker(existing, updated_entry)
+                if check_expiry_and_closeout_alerts(updated_entry):
+                    state_changed = True
                 just_approved = (
                     existing is not None
                     and not is_pdf_ready_status(existing.get("status", ""))
