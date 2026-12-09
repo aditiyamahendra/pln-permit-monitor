@@ -891,11 +891,11 @@ async def handle_pdf_command(browser, accounts: list[dict], config: dict, state:
         key=lambda a: 0 if a['label'].lower() == preferred_label else 1,
     )
 
-    context = await new_fast_context(browser, get_session_path(acc['user']))
+    context = await new_fast_context(browser)
     page = await context.new_page()
     try:
         acc = ordered_accounts[0]
-        await login_portal(page, acc['user'], acc['pass'], get_session_path(acc['user']))
+        await login_portal(page, acc['user'], acc['pass'])
         pdf_bytes = await fetch_permit_pdf(context, matched_pid)
         if not pdf_bytes:
             fresh = await parse_detail_page(page, entry.get('url') or f'{BASE_URL}/working_permits/{matched_pid}')
@@ -1177,7 +1177,7 @@ async def async_main() -> None:
                     leftover_urls.append(entry["url"])
 
         if leftover_urls and accounts:
-            context = await new_fast_context(browser, get_session_path(acc['user']))
+            context = await new_fast_context(browser)
             page = await context.new_page()
             try:
                 await login_portal(page, accounts[0]["user"], accounts[0]["pass"])
