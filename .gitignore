@@ -4,3 +4,5 @@ artifacts/
 accounts.local.json
 .env
 run_local.sh
+dev_bridge.py
+.sessions/
