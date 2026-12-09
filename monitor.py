@@ -634,11 +634,10 @@ async def collect_account_permits(page, max_pages: int = 10, lookback_days: int 
     return collected
 
 
-async def new_fast_context(browser):
-    sess_file = get_session_path(acc['user'])
+async def new_fast_context(browser, session_path: Path | None = None):
     ctx_kwargs = {'viewport': {'width': 1366, 'height': 768}}
-    if sess_file.exists():
-        ctx_kwargs['storage_state'] = str(sess_file)
+    if session_path and session_path.exists():
+        ctx_kwargs['storage_state'] = str(session_path)
     context = await browser.new_context(**ctx_kwargs)
     context.set_default_timeout(30000)
     await context.route(
@@ -694,7 +693,7 @@ async def find_permit_across_accounts(browser, accounts: list[dict], target: str
     async def _login_and_list(idx: int, acc: dict):
         await asyncio.sleep(idx * 0.4)
         async with sem:
-            context = await new_fast_context(browser)
+            context = await new_fast_context(browser, get_session_path(acc['user']))
             page = await context.new_page()
             try:
                 await login_portal(page, acc["user"], acc["pass"], get_session_path(acc["user"]))
@@ -891,7 +890,7 @@ async def handle_pdf_command(browser, accounts: list[dict], config: dict, state:
         key=lambda a: 0 if a['label'].lower() == preferred_label else 1,
     )
 
-    context = await new_fast_context(browser)
+    context = await new_fast_context(browser, get_session_path(acc['user']))
     page = await context.new_page()
     try:
         acc = ordered_accounts[0]
@@ -1037,7 +1036,7 @@ async def scan_account_worker(
 
     await asyncio.sleep(idx * 0.4)
     async with sem:
-        context = await new_fast_context(browser)
+        context = await new_fast_context(browser, get_session_path(acc['user']))
         page = await context.new_page()
         try:
             print(f"[{acc['label']}] Logging into Inspekta...", flush=True)
@@ -1177,7 +1176,7 @@ async def async_main() -> None:
                     leftover_urls.append(entry["url"])
 
         if leftover_urls and accounts:
-            context = await new_fast_context(browser)
+            context = await new_fast_context(browser, get_session_path(acc['user']))
             page = await context.new_page()
             try:
                 await login_portal(page, accounts[0]["user"], accounts[0]["pass"])
