@@ -474,7 +474,7 @@ async def new_fast_context(browser):
     return context
 
 
-async def goto_retry(page, url: str, attempts: int = 2, timeout: int = 35000) -> None:
+async def goto_retry(page, url: str, attempts: int = 2, timeout: int = 65000) -> None:
     last_err = None
     for attempt in range(1, attempts + 1):
         try:
@@ -1027,6 +1027,23 @@ async def async_main() -> None:
                 f"Tracking <b>{active_count}</b> active permit(s) across {len(accounts)} account(s)."
             )
     else:
+        _collapsed_notifications = []
+        _timeout_accounts = []
+        for item in notifications:
+            _txt = item["text"] if isinstance(item, dict) else str(item)
+            if "Timeout" in _txt and ("Error scanning account" in _txt or "Error checking remaining" in _txt):
+                m_acc = re.search(r"<b>([^<]+)</b>", _txt)
+                _timeout_accounts.append(m_acc.group(1) if m_acc else "account")
+            else:
+                _collapsed_notifications.append(item)
+        if _timeout_accounts:
+            _who = ", ".join(dict.fromkeys(_timeout_accounts))
+            _collapsed_notifications.append(
+                f"⚠️ <b>Inspekta Portal Timeout</b> ({esc(_who)})\n"
+                f"<code>hsse.pln.co.id</code> took too long to respond. Will retry on the next run."
+            )
+        notifications = _collapsed_notifications
+
         for item in notifications:
             if isinstance(item, dict):
                 send_telegram(item["text"], reply_markup=item.get("reply_markup"))
