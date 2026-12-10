@@ -15,6 +15,20 @@ jobs:
   monitor:
     runs-on: ubuntu-latest
     steps:
+      - name: Fast-fail if runner IP is blocked by PLN
+        run: |
+          python3 - << 'EOF'
+          import json, socket, urllib.request
+          try:
+              with urllib.request.urlopen("https://ipinfo.io/json", timeout=3) as r:
+                  info = json.loads(r.read().decode())
+                  print(f"Runner IP: {info.get('ip')} | Region: {info.get('city')}, {info.get('country')} | Org: {info.get('org')}")
+          except Exception as e:
+              print(f"IP lookup skipped: {e}")
+          s = socket.create_connection(("202.162.209.218", 443), timeout=5)
+          s.close()
+          print("TCP 202.162.209.218:443 reachable!")
+          EOF
       - uses: actions/checkout@v4
 
       - name: Set up Python
