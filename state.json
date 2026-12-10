@@ -65,7 +65,9 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-08T12:30:13.850609+00:00"
+    "last_checked": "2026-12-10T00:25:25.060694+00:00",
+    "pending_role": "Pengawas K3",
+    "pending_since": "2026-12-10 07:25:25"
   },
   "-iCfcllSew0SjJvHH-SMQ": {
     "id": "-iCfcllSew0SjJvHH-SMQ",
@@ -133,7 +135,9 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-08T12:30:14.950227+00:00"
+    "last_checked": "2026-12-10T00:25:23.113212+00:00",
+    "pending_role": "Direksi Pekerjaan",
+    "pending_since": "2026-12-10 07:25:23"
   },
   "FBuM5qPpEkGaSno4fZkcM": {
     "id": "FBuM5qPpEkGaSno4fZkcM",
@@ -201,8 +205,10 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-08T12:30:17.143473+00:00",
-    "pdf_file_id": "BQACAgUAAyEGAAMBWM07MwAD2WsYyhVOaId4-R_psJxiLZ1W_3orAAL0HgACTurIVLpTJLiRBJr4PQQ"
+    "last_checked": "2026-12-10T00:25:39.193594+00:00",
+    "pdf_file_id": "BQACAgUAAyEGAAMBWM07MwAD2WsYyhVOaId4-R_psJxiLZ1W_3orAAL0HgACTurIVLpTJLiRBJr4PQQ",
+    "pending_role": "Pengawas K3",
+    "pending_since": "2026-12-10 07:25:39"
   },
   "tAw8bnqaddKotGHkvmVn-": {
     "id": "tAw8bnqaddKotGHkvmVn-",
@@ -270,7 +276,9 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-08T12:30:17.787845+00:00"
+    "last_checked": "2026-12-10T00:25:28.336614+00:00",
+    "pending_role": "Pengawas K3",
+    "pending_since": "2026-12-10 07:25:28"
   },
   "elog7OH-p1bn6f4P0ceOU": {
     "id": "elog7OH-p1bn6f4P0ceOU",
@@ -338,7 +346,9 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-08T12:30:19.740805+00:00"
+    "last_checked": "2026-12-10T00:25:25.841591+00:00",
+    "pending_role": "Pengawas K3",
+    "pending_since": "2026-12-10 07:25:25"
   },
   "gUBzvNBgachzIzZeLJUPy": {
     "id": "gUBzvNBgachzIzZeLJUPy",
@@ -402,10 +412,15 @@
         "state": "approved"
       }
     ],
-    "account_label": "Faqih",
+    "account_label": "Adit CR",
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-08T12:30:20.944227+00:00"
+    "last_checked": "2026-12-10T00:25:40.039886+00:00",
+    "pending_role": "Pengawas K3",
+    "pending_since": "2026-12-10 07:25:40",
+    "notified_alerts": [
+      "24h"
+    ]
   }
 }
