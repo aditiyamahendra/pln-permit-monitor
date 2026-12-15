@@ -8,6 +8,20 @@ import requests
 import asyncio
 from playwright.async_api import async_playwright
 
+def _is_pengawas_k3(item) -> bool:
+    if isinstance(item, dict):
+        role = str(item.get("role") or item.get("key") or "")
+    else:
+        role = str(item)
+    return "pengawas k3" in role.lower()
+
+
+def _order_k3_last(items):
+    if not isinstance(items, list):
+        return items
+    return sorted(items, key=lambda x: 1 if _is_pengawas_k3(x) else 0)
+
+
 async def resolve_watch_target(page, target: str, config: dict | None=None, state: dict | None=None, max_pages: int=10) -> str | None:
     import json as _json
     import re as _re
@@ -223,7 +237,7 @@ def get_session_path(username: str) -> Path:
 
 
 def update_pending_tracker(existing: dict | None, entry: dict) -> None:
-    approvals = entry.get("approvals") or []
+    approvals = _order_k3_last(entry.get("approvals") or [])
     next_pending = next((a.get("role") or a.get("key") for a in approvals if a.get("state") != "approved"), "")
     entry["pending_role"] = next_pending
     if not next_pending:
@@ -365,7 +379,7 @@ def maybe_send_morning_digest(state: dict, config: dict) -> bool:
         owner = esc(p.get("account_label") or p.get("pengawas") or "-")
         job = esc((p.get("nama_pekerjaan") or "-")[:60])
 
-        approvals = p.get("approvals") or []
+        approvals = _order_k3_last(p.get("approvals") or [])
         next_stage = next((a for a in approvals if a.get("state") != "approved"), None)
         done_cnt = sum(1 for a in approvals if a.get("state") == "approved")
         tot_cnt = len(approvals)
@@ -495,11 +509,11 @@ async def parse_detail_page(page, url: str) -> dict:
                 else:
                     state = 'pending'
                 approvals.append({'key': f'{idx}:{role}|{pic}', 'role': role, 'pic': pic, 'raw_status': raw_status, 'state': state})
-    return {'id': extract_permit_id(url), 'url': url, 'nomor_formulir': info.get('Nomor Formulir', '-'), 'nama_pekerjaan': info.get('Nama Pekerjaan', '-'), 'nama_perusahaan': info.get('Nama Perusahaan', '-'), 'unit_pelaksana': info.get('Unit Pelaksana', '-'), 'status': info.get('Status', 'Waiting Approval'), 'tgl_mulai': info.get('Tgl/Jam Mulai', '-'), 'tgl_selesai': info.get('Tgl/Jam Selesai', '-'), 'pengawas': info.get('Dibuat oleh', '-'), 'approvals': approvals}
+    return {'id': extract_permit_id(url), 'url': url, 'nomor_formulir': info.get('Nomor Formulir', '-'), 'nama_pekerjaan': info.get('Nama Pekerjaan', '-'), 'nama_perusahaan': info.get('Nama Perusahaan', '-'), 'unit_pelaksana': info.get('Unit Pelaksana', '-'), 'status': info.get('Status', 'Waiting Approval'), 'tgl_mulai': info.get('Tgl/Jam Mulai', '-'), 'tgl_selesai': info.get('Tgl/Jam Selesai', '-'), 'pengawas': info.get('Dibuat oleh', '-'), 'approvals': _order_k3_last(approvals)}
 
 def format_checklist(approvals: list[dict]) -> str:
     lines = []
-    for item in approvals:
+    for item in _order_k3_last(approvals):
         role = esc(item['role'])
         raw = esc(item['raw_status'])
         if item['state'] == 'approved':
