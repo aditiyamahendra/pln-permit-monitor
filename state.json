@@ -65,9 +65,12 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-15T04:35:02.380245+00:00",
+    "last_checked": "2026-12-15T15:47:14.254416+00:00",
     "pending_role": "Pengawas K3",
-    "pending_since": "2026-12-10 07:25:25"
+    "pending_since": "2026-12-10 07:25:25",
+    "notified_alerts": [
+      "48h"
+    ]
   },
   "-iCfcllSew0SjJvHH-SMQ": {
     "id": "-iCfcllSew0SjJvHH-SMQ",
@@ -76,7 +79,7 @@
     "nama_pekerjaan": "PEMASANGAN EXTENSION TRAFO 4",
     "nama_perusahaan": "PT GUNTUR JAYA MAKMUR",
     "unit_pelaksana": "UPT Probolinggo",
-    "status": "Waiting Approval",
+    "status": "Approved",
     "tgl_mulai": "2026-12-16 07:00:00",
     "tgl_selesai": "2026-12-23 17:00:00",
     "pengawas": "Muhammad Kealvin Al-akbary",
@@ -120,8 +123,8 @@
         "key": "6:Management Representatif External ULTG Jember|Wisnu Fitri MUL ULTG (JEMBER)",
         "role": "Management Representatif External ULTG Jember",
         "pic": "Wisnu Fitri MUL ULTG (JEMBER)",
-        "raw_status": "Waiting Approval",
-        "state": "pending"
+        "raw_status": "Approved 2026-12-15 22:32:32",
+        "state": "approved"
       },
       {
         "key": "4:Pengawas K3|Muhammad Kealvin Al-akbary",
@@ -134,10 +137,10 @@
     "account_label": "Kealvin",
     "is_creator": false,
     "pinned": false,
-    "archived": false,
-    "last_checked": "2026-12-15T04:35:13.308490+00:00",
-    "pending_role": "Management Representatif External ULTG Jember",
-    "pending_since": "2026-12-15 11:35:13"
+    "archived": true,
+    "last_checked": "2026-12-15T15:47:12.000926+00:00",
+    "pending_role": "Pengawas K3",
+    "pending_since": "2026-12-15 22:47:12"
   },
   "FBuM5qPpEkGaSno4fZkcM": {
     "id": "FBuM5qPpEkGaSno4fZkcM",
@@ -205,7 +208,7 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-15T04:35:04.807041+00:00",
+    "last_checked": "2026-12-15T15:47:17.166434+00:00",
     "pdf_file_id": "BQACAgUAAyEGAAMBWM07MwAD2WsYyhVOaId4-R_psJxiLZ1W_3orAAL0HgACTurIVLpTJLiRBJr4PQQ",
     "pending_role": "Pengawas K3",
     "pending_since": "2026-12-10 07:25:39"
@@ -217,7 +220,7 @@
     "nama_pekerjaan": "PEKERJAAN EXT. BAY KAPASITOR TERSEBAR DI WILAYAH UIT JBM",
     "nama_perusahaan": "PT Guntur Jaya Makmur",
     "unit_pelaksana": "UPT Madiun",
-    "status": "In Progress",
+    "status": "Done",
     "tgl_mulai": "2026-12-02 07:00:00",
     "tgl_selesai": "2026-12-15 21:00:00",
     "pengawas": "Yazid Firmansyah",
@@ -275,8 +278,8 @@
     "account_label": "Yazid",
     "is_creator": false,
     "pinned": false,
-    "archived": false,
-    "last_checked": "2026-12-15T04:35:06.164502+00:00",
+    "archived": true,
+    "last_checked": "2026-12-15T15:47:19.683241+00:00",
     "notified_alerts": [
       "24h"
     ],
@@ -290,7 +293,7 @@
     "nama_pekerjaan": "PEMASANGAN EXTENSION TRAFO 4",
     "nama_perusahaan": "PT GUNTUR JAYA MAKMUR",
     "unit_pelaksana": "UPT Probolinggo",
-    "status": "In Progress",
+    "status": "Done",
     "tgl_mulai": "2026-12-03 07:00:00",
     "tgl_selesai": "2026-12-15 17:00:00",
     "pengawas": "Muhammad Kealvin Al-akbary",
@@ -348,8 +351,8 @@
     "account_label": "Kealvin",
     "is_creator": false,
     "pinned": false,
-    "archived": false,
-    "last_checked": "2026-12-15T04:35:15.999639+00:00",
+    "archived": true,
+    "last_checked": "2026-12-15T15:47:19.752400+00:00",
     "notified_alerts": [
       "24h"
     ],
