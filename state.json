@@ -65,12 +65,12 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-15T15:47:14.254416+00:00",
-    "pending_role": "Pengawas K3",
-    "pending_since": "2026-12-10 07:25:25",
+    "last_checked": "2026-12-16T07:08:07.186346+00:00",
     "notified_alerts": [
       "48h"
-    ]
+    ],
+    "pending_role": "Pengawas K3",
+    "pending_since": "2026-12-10 07:25:25"
   },
   "-iCfcllSew0SjJvHH-SMQ": {
     "id": "-iCfcllSew0SjJvHH-SMQ",
@@ -79,7 +79,7 @@
     "nama_pekerjaan": "PEMASANGAN EXTENSION TRAFO 4",
     "nama_perusahaan": "PT GUNTUR JAYA MAKMUR",
     "unit_pelaksana": "UPT Probolinggo",
-    "status": "Approved",
+    "status": "In Progress",
     "tgl_mulai": "2026-12-16 07:00:00",
     "tgl_selesai": "2026-12-23 17:00:00",
     "pengawas": "Muhammad Kealvin Al-akbary",
@@ -137,8 +137,8 @@
     "account_label": "Kealvin",
     "is_creator": false,
     "pinned": false,
-    "archived": true,
-    "last_checked": "2026-12-15T15:47:12.000926+00:00",
+    "archived": false,
+    "last_checked": "2026-12-16T07:08:29.758839+00:00",
     "pending_role": "Pengawas K3",
     "pending_since": "2026-12-15 22:47:12"
   },
@@ -208,7 +208,7 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-15T15:47:17.166434+00:00",
+    "last_checked": "2026-12-16T07:08:27.843201+00:00",
     "pdf_file_id": "BQACAgUAAyEGAAMBWM07MwAD2WsYyhVOaId4-R_psJxiLZ1W_3orAAL0HgACTurIVLpTJLiRBJr4PQQ",
     "pending_role": "Pengawas K3",
     "pending_since": "2026-12-10 07:25:39"
