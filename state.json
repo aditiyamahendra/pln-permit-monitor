@@ -6,7 +6,7 @@
     "nama_pekerjaan": "PEKERJAAN EXT. BAY KAPASITOR TERSEBAR DI WILAYAH UIT JBM",
     "nama_perusahaan": "PT Guntur Jaya Makmur",
     "unit_pelaksana": "UPT Madiun",
-    "status": "In Progress",
+    "status": "Done",
     "tgl_mulai": "2026-12-05 05:00:00",
     "tgl_selesai": "2026-12-17 17:00:00",
     "pengawas": "Yazid Firmansyah",
@@ -64,8 +64,8 @@
     "account_label": "Yazid",
     "is_creator": false,
     "pinned": false,
-    "archived": false,
-    "last_checked": "2026-12-16T07:08:07.186346+00:00",
+    "archived": true,
+    "last_checked": "2026-12-18T03:40:02.179210+00:00",
     "notified_alerts": [
       "48h"
     ],
@@ -138,7 +138,7 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-16T07:08:29.758839+00:00",
+    "last_checked": "2026-12-18T03:40:10.261729+00:00",
     "pending_role": "Pengawas K3",
     "pending_since": "2026-12-15 22:47:12"
   },
@@ -208,7 +208,7 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-16T07:08:27.843201+00:00",
+    "last_checked": "2026-12-18T03:40:10.428985+00:00",
     "pdf_file_id": "BQACAgUAAyEGAAMBWM07MwAD2WsYyhVOaId4-R_psJxiLZ1W_3orAAL0HgACTurIVLpTJLiRBJr4PQQ",
     "pending_role": "Pengawas K3",
     "pending_since": "2026-12-10 07:25:39"
