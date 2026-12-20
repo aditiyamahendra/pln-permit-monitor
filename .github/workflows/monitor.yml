@@ -1,9 +1,10 @@
 name: Monitor Working Permits
 
 on:
-  schedule:
-    - cron: "0 0 * * *"  # 07:00 WIB Morning Field Digest
-    - cron: "*/20 0-14 * * *"
+  # Paused temporarily while hsse.pln.co.id drops GitHub runner traffic (:443)
+  # schedule:
+  #   - cron: "0 0 * * *"  # 07:00 WIB Morning Field Digest
+  #   - cron: "*/20 0-14 * * *"
   repository_dispatch:
     types: [telegram_command]
   workflow_dispatch:
