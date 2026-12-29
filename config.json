@@ -13,7 +13,7 @@
   "lookback_days": 14,
   "max_scan_pages": 25,
   "watch_urls": [],
-  "max_concurrent_accounts": 4,
+  "max_concurrent_accounts": 1,
   "accounts_meta": [
     {
       "label": "Aditiya",
@@ -42,5 +42,5 @@
   ],
   "disabled_accounts": [],
   "encrypted_accounts": "v1:hatIXjLdc//mAykxP/eIrrbETuYTpYjZT9ZwpuT7qqYohE8ueh3CcIQC6vikys8IKeqjg77icXxkCcVz5CZTSJL7VlLDvgSXp83qn36h7dmMf7xD/hj/4RlKmehpdRFhQhkHXNTVJATgzrV7HS3Pcsmv3m7pKyfZor18BvY/A4qJ5VqpVZ+ITLf6VU1faEoMU0UbGG8OSmxOGp1k0Gg6",
-  "last_digest_date": ""
+  "last_digest_date": "2026-12-29"
 }

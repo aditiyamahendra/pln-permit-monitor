@@ -1246,10 +1246,14 @@ async def async_main() -> None:
     claimed_owners: dict[str, bool] = {}
 
     async with async_playwright() as p:
+        cdp_url = os.environ.get("CDP_URL", "ws://127.0.0.1:9222").strip()
         try:
-            browser = await p.chromium.launch(channel="chrome", headless=True)
+            browser = await p.chromium.connect_over_cdp(cdp_url)
         except Exception:
-            browser = await p.chromium.launch(headless=True)
+            try:
+                browser = await p.chromium.launch(channel="chrome", headless=True)
+            except Exception:
+                browser = await p.chromium.launch(headless=True)
 
         if EVENT_NAME == "repository_dispatch" and CMD_NAME == "pdf" and CMD_TARGET:
             print(f"Fetching approved permit PDF for: {CMD_TARGET}", flush=True)
@@ -1321,6 +1325,10 @@ async def async_main() -> None:
             state_changed = True
         notifications.extend(notes)
 
+    purged = purge_old_permits(state, config)
+    if purged:
+        state_changed = True
+        print(f"Purged {purged} expired archived permit(s).", flush=True)
     if state_changed:
         save_json(STATE_FILE, state)
         print(f"Updated {STATE_FILE} ({len(state)} total permits tracked).")
@@ -1395,12 +1403,21 @@ async def async_main() -> None:
                 f'🟢 <code>{_ok} Active</code> · 🚨 <code>{_ov} Overdue</code> · ⏳ <code>{_wt} Waiting</code> · 🔔 <code>{len(notifications)} New Updates</code>'
             )
 
-        if EVENT_NAME == "repository_dispatch" and CMD_NAME in {"check", "check_user"} and not notifications:
-            active_count = sum(1 for p in state.values() if not p.get("archived", False))
-            send_telegram(
-                f"✅ <b>Live Check Complete</b>\n"
-                f"No new approval changes across <b>{active_count}</b> active permit(s)."
-            )
+
+
+
+def purge_old_permits(state: dict, config: dict) -> int:
+    now = wib_now()
+    to_delete = []
+    for pid, entry in state.items():
+        if not entry.get("archived") or entry.get("pinned"):
+            continue
+        end_dt = parse_wib_dt(entry.get("tgl_selesai", ""))
+        if end_dt and end_dt <= now:
+            to_delete.append(pid)
+    for pid in to_delete:
+        del state[pid]
+    return len(to_delete)
 
 
 def main() -> None:
