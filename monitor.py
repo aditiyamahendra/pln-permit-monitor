@@ -1246,8 +1246,11 @@ async def async_main() -> None:
     claimed_owners: dict[str, bool] = {}
 
     async with async_playwright() as p:
-        cdp_url = os.environ.get("CDP_URL", "ws://127.0.0.1:9222").strip()
+        engine = str((cfg if "cfg" in locals() else {}).get("browser_engine") or os.environ.get("BROWSER_ENGINE", "lightpanda")).strip().lower()
+        cdp_url = os.environ.get("CDP_URL", "ws://127.0.0.1:9222").strip() if engine != "chromium" else ""
         try:
+            if not cdp_url:
+                raise RuntimeError("chromium engine selected")
             browser = await p.chromium.connect_over_cdp(cdp_url)
         except Exception:
             try:
