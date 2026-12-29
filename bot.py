@@ -294,6 +294,11 @@ def get_known_users(config: dict, state: dict) -> list[dict]:
 
 # -------------------- Views --------------------
 
+def format_lokasi_compact(entry: dict) -> str:
+    lok = str(entry.get("lokasi_kerja") or "").strip()
+    return f"📍 {esc(lok)}\n" if lok and lok != "-" else ""
+
+
 def show_status(chat_id: str, filter_label: str | None = None, thread_id=None) -> None:
     state = load_json("state.json", {})
     all_permits = list(state.values())
@@ -341,14 +346,14 @@ def show_status(chat_id: str, filter_label: str | None = None, thread_id=None) -
             if validity and validity["expired"]:
                 cards.append(
                     f"🚨 <b>OVERDUE CLOSE-OUT</b> · <code>{form_no}</code> · <b>{esc(owner)}</b>\n"
-                    f"<b>{job}</b>\n"
+                    f"<b>{job}</b>\n{format_lokasi_compact(p)}"
                     f"📅 Ended {esc(validity['endLabel'])} (<b>{esc(validity['badge'])}</b>) · Pending: <b>Pengawas K3</b> · {link}"
                 )
             else:
                 date_part = f"📅 {esc(validity['compactRange'])} (<b>{esc(validity['badge'])}</b>) · " if validity else ""
                 cards.append(
                     f"🟢 <b>ACTIVE</b> · <code>{form_no}</code> · <b>{esc(owner)}</b>\n"
-                    f"<b>{job}</b>\n"
+                    f"<b>{job}</b>\n{format_lokasi_compact(p)}"
                     f"{date_part}{bar} {done_cnt}/{total_cnt} · {link}"
                 )
         else:
@@ -357,7 +362,7 @@ def show_status(chat_id: str, filter_label: str | None = None, thread_id=None) -
             next_part = f"⏱️ Next: <b>{esc(role)}</b>{dur_html} · " if role else ""
             cards.append(
                 f"⏳ <b>WAITING ({done_cnt}/{total_cnt})</b> · <code>{form_no}</code> · <b>{esc(owner)}</b>\n"
-                f"<b>{job}</b>\n"
+                f"<b>{job}</b>\n{format_lokasi_compact(p)}"
                 f"{next_part}{link}"
             )
 

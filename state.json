@@ -6,6 +6,7 @@
     "nama_pekerjaan": "PEMASANGAN EXTENSION TRAFO 4",
     "nama_perusahaan": "PT GUNTUR JAYA MAKMUR",
     "unit_pelaksana": "UPT Probolinggo",
+    "lokasi_kerja": "GI 150KV GENTENG",
     "status": "Waiting Approval",
     "tgl_mulai": "2027-01-09 07:00:00",
     "tgl_selesai": "2027-01-22 17:00:00",
@@ -65,7 +66,7 @@
     "is_creator": false,
     "pinned": false,
     "archived": false,
-    "last_checked": "2026-12-28T13:33:49.001243+00:00",
+    "last_checked": "2026-12-29T04:10:22.064527+00:00",
     "pending_role": "Supervisor K3L",
     "pending_since": "2026-12-28 19:42:26"
   }

@@ -271,7 +271,7 @@ def check_expiry_and_closeout_alerts(entry: dict) -> bool:
         send_telegram(
             f"⏳ <b>Expiring in ~2 Days (H-2)</b>\n"
             f"<code>{form_no}</code> · <b>{owner}</b>\n"
-            f"<b>{job}</b>\n\n"
+            f"<b>{job}</b>\n{format_lokasi_compact(entry)}\n"
             f"⏰ <b>Berakhir:</b> <code>{end_label} WIB</code>\n"
             f"👉 Perpanjang izin jika pekerjaan berlanjut, atau lakukan close-out <b>Pengawas K3</b> setelah selesai.\n"
             f"🔗 <a href=\"{url}\">Buka Detail</a>"
@@ -282,7 +282,7 @@ def check_expiry_and_closeout_alerts(entry: dict) -> bool:
         send_telegram(
             f"⚠️ <b>Expiring Tomorrow (H-1)</b>\n"
             f"<code>{form_no}</code> · <b>{owner}</b>\n"
-            f"<b>{job}</b>\n\n"
+            f"<b>{job}</b>\n{format_lokasi_compact(entry)}\n"
             f"⏰ <b>Berakhir:</b> <code>{end_label} WIB</code>\n"
             f"👉 Perpanjang izin jika pekerjaan berlanjut, atau lakukan close-out <b>Pengawas K3</b> setelah selesai.\n"
             f"🔗 <a href=\"{url}\">Buka Detail</a>"
@@ -293,7 +293,7 @@ def check_expiry_and_closeout_alerts(entry: dict) -> bool:
         send_telegram(
             f"🚨 <b>Overdue Close-Out — Pengawas K3 Needed</b>\n"
             f"<code>{form_no}</code> · <b>{owner}</b>\n"
-            f"<b>{job}</b>\n\n"
+            f"<b>{job}</b>\n{format_lokasi_compact(entry)}\n"
             f"⏰ <b>Berakhir:</b> <code>{end_label} WIB</code> <i>(status masih <code>In Progress</code>)</i>\n"
             f"👉 Segera selesaikan approval penutupan oleh <b>Pengawas K3</b>.\n"
             f"🔗 <a href=\"{url}\">Buka Detail</a>"
@@ -359,7 +359,7 @@ def maybe_send_morning_digest(state: dict, config: dict) -> bool:
             form_no = esc(p.get("nomor_formulir") or p.get("id"))
             owner = esc(p.get("account_label") or p.get("pengawas") or "-")
             job = esc((p.get("nama_pekerjaan") or "-")[:60])
-            lines.append(f"• <code>{form_no}</code> (<b>{owner}</b>) — <b>{badge}</b>\n  {job}")
+            lok_s = format_lokasi_compact(p, "  ").rstrip(); lines.append(f"• <code>{form_no}</code> (<b>{owner}</b>) — <b>{badge}</b>\n  {job}" + (f"\n{lok_s}" if lok_s else ""))
         lines.append("")
 
     lines.append(f"🟢 <b>Active on Site ({len(healthy_active)})</b>")
@@ -369,7 +369,7 @@ def maybe_send_morning_digest(state: dict, config: dict) -> bool:
         form_no = esc(p.get("nomor_formulir") or p.get("id"))
         owner = esc(p.get("account_label") or p.get("pengawas") or "-")
         job = esc((p.get("nama_pekerjaan") or "-")[:60])
-        lines.append(f"• <code>{form_no}</code> (<b>{owner}</b>) — <code>{badge}</code>\n  {job}")
+        lok_s = format_lokasi_compact(p, "  ").rstrip(); lines.append(f"• <code>{form_no}</code> (<b>{owner}</b>) — <code>{badge}</code>\n  {job}" + (f"\n{lok_s}" if lok_s else ""))
 
     lines.append(f"\n⏳ <b>Waiting Approval ({len(waiting)})</b>")
     if not waiting:
@@ -402,7 +402,7 @@ def maybe_send_morning_digest(state: dict, config: dict) -> bool:
                 wait_tag = f" <i>({hrs}h)</i>"
 
         lines.append(
-            f"• <code>{form_no}</code> (<b>{owner}</b>) → <b>{esc(role_name)}{progress_tag}</b>{wait_tag}\n"
+            f"• <code>{form_no}</code> (<b>{owner}</b>) → <b>{esc(role_name)}{progress_tag}</b>{wait_tag}\n" + format_lokasi_compact(p, "  ") +
             f"  {job}"
         )
 
@@ -428,7 +428,7 @@ def build_pdf_caption(entry: dict) -> str:
     return (
         f"📄 <b>Working Permit PDF</b>\n"
         f"<code>{form_no}</code> · <b>{owner}</b>\n"
-        f"<b>{job}</b>{period}"
+        f"<b>{job}</b>{chr(10) + format_lokasi_compact(entry).rstrip() if format_lokasi_compact(entry) else str()}{period}"
     )
 
 
@@ -509,7 +509,7 @@ async def parse_detail_page(page, url: str) -> dict:
                 else:
                     state = 'pending'
                 approvals.append({'key': f'{idx}:{role}|{pic}', 'role': role, 'pic': pic, 'raw_status': raw_status, 'state': state})
-    return {'id': extract_permit_id(url), 'url': url, 'nomor_formulir': info.get('Nomor Formulir', '-'), 'nama_pekerjaan': info.get('Nama Pekerjaan', '-'), 'nama_perusahaan': info.get('Nama Perusahaan', '-'), 'unit_pelaksana': info.get('Unit Pelaksana', '-'), 'status': info.get('Status', 'Waiting Approval'), 'tgl_mulai': info.get('Tgl/Jam Mulai', '-'), 'tgl_selesai': info.get('Tgl/Jam Selesai', '-'), 'pengawas': info.get('Dibuat oleh', '-'), 'approvals': _order_k3_last(approvals)}
+    return {'id': extract_permit_id(url), 'url': url, 'nomor_formulir': info.get('Nomor Formulir', '-'), 'nama_pekerjaan': info.get('Nama Pekerjaan', '-'), 'nama_perusahaan': info.get('Nama Perusahaan', '-'), 'unit_pelaksana': info.get('Unit Pelaksana', '-'), 'lokasi_kerja': info.get('Lokasi Kerja') or info.get('Lokasi') or '', 'status': info.get('Status', 'Waiting Approval'), 'tgl_mulai': info.get('Tgl/Jam Mulai', '-'), 'tgl_selesai': info.get('Tgl/Jam Selesai', '-'), 'pengawas': info.get('Dibuat oleh', '-'), 'approvals': _order_k3_last(approvals)}
 
 def format_checklist(approvals: list[dict]) -> str:
     lines = []
@@ -533,22 +533,32 @@ def format_owner_line(detail: dict) -> str:
     return f"<b>Akun / Pengawas:</b> {esc(owner)}\n" if owner else ""
 
 
+def format_lokasi_line(detail: dict) -> str:
+    lok = str(detail.get("lokasi_kerja") or "").strip()
+    return f"<b>Lokasi Kerja:</b> {esc(lok)}\n" if lok and lok != "-" else ""
+
+
+def format_lokasi_compact(entry: dict, indent: str = "") -> str:
+    lok = str(entry.get("lokasi_kerja") or "").strip()
+    return f"{indent}📍 {esc(lok)}\n" if lok and lok != "-" else ""
+
+
 def build_new_permit_msg(detail: dict, header: str='🆕 <b>New Working Permit Submitted</b>') -> str:
-    return f'''{header}\n<b>No. Form:</b> <code>{esc(detail['nomor_formulir'])}</code>\n<b>Pekerjaan:</b> {esc(detail['nama_pekerjaan'])}\n<b>Perusahaan:</b> {esc(detail['nama_perusahaan'])}\n<b>Unit:</b> {esc(detail['unit_pelaksana'])}\n<b>Status:</b> <code>{esc(detail['status'])}</code>\n<b>Jadwal:</b> {esc(detail['tgl_mulai'])} s/d {esc(detail['tgl_selesai'])}\n\n<b>Approval Status:</b>\n{format_checklist(detail['approvals'])}\n\n🔗 <a href="{esc(detail['url'])}">Buka Detail Permit</a>'''
+    return f'''{header}\n<b>No. Form:</b> <code>{esc(detail['nomor_formulir'])}</code>\n<b>Pekerjaan:</b> {esc(detail['nama_pekerjaan'])}\n{format_lokasi_line(detail)}<b>Perusahaan:</b> {esc(detail['nama_perusahaan'])}\n<b>Unit:</b> {esc(detail['unit_pelaksana'])}\n<b>Status:</b> <code>{esc(detail['status'])}</code>\n<b>Jadwal:</b> {esc(detail['tgl_mulai'])} s/d {esc(detail['tgl_selesai'])}\n\n<b>Approval Status:</b>\n{format_checklist(detail['approvals'])}\n\n🔗 <a href="{esc(detail['url'])}">Buka Detail Permit</a>'''
 
 def build_level_update_msg(detail: dict, newly_approved: list[dict]) -> str:
     approved_count = sum((1 for a in detail['approvals'] if a['state'] == 'approved'))
     total_count = len(detail['approvals'])
     new_lines = '\n'.join((f"• <b>{esc(a['role'])}</b> ({esc(a['pic'])}) — <code>{esc(a['raw_status'])}</code>" for a in newly_approved))
-    return f'''☑️ <b>Permit Level Approved (+{len(newly_approved)})</b>\n<b>No. Form:</b> <code>{esc(detail['nomor_formulir'])}</code>\n<b>Pekerjaan:</b> {esc(detail['nama_pekerjaan'])}\n<b>Unit:</b> {esc(detail['unit_pelaksana'])}\n\n<b>Baru Disetujui:</b>\n{new_lines}\n\n<b>Progress Approval ({approved_count}/{total_count}):</b>\n{format_checklist(detail['approvals'])}\n\n🔗 <a href="{esc(detail['url'])}">Buka Detail Permit</a>'''
+    return f'''☑️ <b>Permit Level Approved (+{len(newly_approved)})</b>\n<b>No. Form:</b> <code>{esc(detail['nomor_formulir'])}</code>\n<b>Pekerjaan:</b> {esc(detail['nama_pekerjaan'])}\n{format_lokasi_line(detail)}<b>Unit:</b> {esc(detail['unit_pelaksana'])}\n\n<b>Baru Disetujui:</b>\n{new_lines}\n\n<b>Progress Approval ({approved_count}/{total_count}):</b>\n{format_checklist(detail['approvals'])}\n\n🔗 <a href="{esc(detail['url'])}">Buka Detail Permit</a>'''
 
 def build_complete_msg(detail: dict) -> str:
-    return f'''🎉 <b>Working Permit Completely Approved</b>\n<b>No. Form:</b> <code>{esc(detail['nomor_formulir'])}</code>\n<b>Pekerjaan:</b> {esc(detail['nama_pekerjaan'])}\n<b>Unit:</b> {esc(detail['unit_pelaksana'])}\n<b>Status:</b> <code>{esc(detail['status'])}</code>\n\n<b>Final Approval Sign-Off:</b>\n{format_checklist(detail['approvals'])}\n\n🔗 <a href="{esc(detail['url'])}">Buka Detail Permit</a>'''
+    return f'''🎉 <b>Working Permit Completely Approved</b>\n<b>No. Form:</b> <code>{esc(detail['nomor_formulir'])}</code>\n<b>Pekerjaan:</b> {esc(detail['nama_pekerjaan'])}\n{format_lokasi_line(detail)}<b>Unit:</b> {esc(detail['unit_pelaksana'])}\n<b>Status:</b> <code>{esc(detail['status'])}</code>\n\n<b>Final Approval Sign-Off:</b>\n{format_checklist(detail['approvals'])}\n\n🔗 <a href="{esc(detail['url'])}">Buka Detail Permit</a>'''
 
 def build_rejected_msg(detail: dict, rejected_items: list[dict]) -> str:
     rej_lines = '\n'.join((f"• <b>{esc(a['role'])}</b> ({esc(a['pic'])}) — <code>{esc(a['raw_status'])}</code>" for a in rejected_items))
     reason_block = f'\n<b>Detail Penolakan:</b>\n{rej_lines}\n' if rej_lines else ''
-    return f'''⚠️ <b>Working Permit Rejected / Revision Needed</b>\n<b>No. Form:</b> <code>{esc(detail['nomor_formulir'])}</code>\n<b>Pekerjaan:</b> {esc(detail['nama_pekerjaan'])}\n<b>Status:</b> <code>{esc(detail['status'])}</code>\n{reason_block}\n<b>Approval Status:</b>\n{format_checklist(detail['approvals'])}\n\n🔗 <a href="{esc(detail['url'])}">Buka Detail Permit</a>'''
+    return f'''⚠️ <b>Working Permit Rejected / Revision Needed</b>\n<b>No. Form:</b> <code>{esc(detail['nomor_formulir'])}</code>\n<b>Pekerjaan:</b> {esc(detail['nama_pekerjaan'])}\n{format_lokasi_line(detail)}<b>Status:</b> <code>{esc(detail['status'])}</code>\n{reason_block}\n<b>Approval Status:</b>\n{format_checklist(detail['approvals'])}\n\n🔗 <a href="{esc(detail['url'])}">Buka Detail Permit</a>'''
 
 def is_terminal_status(status: str) -> bool:
     s = (status or '').strip().lower()
@@ -1122,6 +1132,7 @@ def evaluate_permit_update(
             or len(enriched["approvals"]) != len(prev_approvals)
             or enriched.get("account_label") != existing.get("account_label")
             or enriched.get("pengawas") != existing.get("pengawas")
+            or enriched.get("lokasi_kerja") != existing.get("lokasi_kerja")
         ):
             changed = True
 
