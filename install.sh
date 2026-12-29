@@ -59,6 +59,33 @@ esac
 read -rp "Auto-start on boot? [Y/n]: " AUTOSTART
 AUTOSTART="${AUTOSTART:-Y}"
 
+# 5. Telegram credentials (.env)
+WRITE_ENV="Y"
+if [[ -f "$APP_DIR/.env" ]]; then
+  read -rp "Existing .env found. Keep it? [Y/n]: " KEEP_ENV
+  KEEP_ENV="${KEEP_ENV:-Y}"
+  [[ "$KEEP_ENV" =~ ^[Nn]$ ]] && WRITE_ENV="Y" || WRITE_ENV="N"
+fi
+
+if [[ "$WRITE_ENV" == "Y" ]]; then
+  while true; do
+    read -rsp "Telegram Bot Token (hidden): " TG_TOKEN
+    echo
+    if [[ -n "$TG_TOKEN" ]]; then
+      break
+    fi
+    echo "Token cannot be empty."
+  done
+  read -rp "Telegram Chat ID (optional, leave blank to grab later with /chatid): " TG_CHAT_ID
+  (
+    umask 077
+    printf "TELEGRAM_TOKEN=%s\nTELEGRAM_CHAT_ID=%s\n" "$TG_TOKEN" "$TG_CHAT_ID" > "$APP_DIR/.env"
+  )
+  chmod 600 "$APP_DIR/.env"
+  echo "Saved $APP_DIR/.env (mode 600)."
+  [[ -n "$TG_CHAT_ID" ]] || echo "NOTE: Add TELEGRAM_CHAT_ID to .env and restart pln-permit-bot.service once you get it via /chatid."
+fi
+
 # Update config.json safely (preserve encrypted_accounts, accounts_meta, etc.)
 python3 - "$CONFIG_FILE" "$ENGINE" "$CONC" <<'PY'
 import json, pathlib, sys
@@ -162,8 +189,6 @@ else
   echo "  systemctl --user start ${UNITS[*]}"
 fi
 
-# Remind about credentials without ever overwriting them
-[[ -f "$APP_DIR/.env" ]] || echo "REMINDER: create $APP_DIR/.env (TELEGRAM_TOKEN, TELEGRAM_CHAT_ID)"
 [[ -f "$APP_DIR/accounts.local.json" ]] || echo "REMINDER: create $APP_DIR/accounts.local.json if using local accounts"
 
 echo

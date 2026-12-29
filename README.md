@@ -36,29 +36,21 @@ Automated PLN working-permit monitor with a Telegram bot interface, running loca
    playwright install chromium
    ```
 
-3. **Create `.env`** (never committed to Git)
-   ```env
-   TELEGRAM_TOKEN=your_bot_token_here
-   TELEGRAM_CHAT_ID=your_chat_or_group_id_here
-   ```
-   ```bash
-   chmod 600 .env
-   ```
-
-4. **Add accounts** (optional local file, never committed)
+3. **Add accounts** (optional local file, never committed)
    Create `accounts.local.json` (`chmod 600`) or add accounts later via the Telegram bot's encrypted wizard.
 
-5. **Run the interactive installer**
+4. **Run the interactive installer**
    ```bash
    ./install.sh
    ```
-   The installer asks 4 questions:
+   The installer asks 5 questions:
    1. **Browser engine:** `1) Lightpanda` (forces `max_concurrent_accounts: 1`) or `2) Chromium` (lets you choose parallel accounts/tabs)
    2. **Parallel tabs/accounts:** shown only when Chromium is selected (default `2`)
    3. **Refresh interval:** `20`, `30`, or `60` minutes (default `60`, `07:00–21:59 WIB`)
    4. **Auto-start on boot (`Y/n`):**
       - `Y`: enables/starts the systemd user services and runs `loginctl enable-linger $USER` (on headless servers, run `sudo loginctl enable-linger $USER` once if prompted)
       - `n`: writes the unit files without enabling auto-start
+   5. **Telegram credentials (`.env`):** if `.env` doesn't exist, prompts for `TELEGRAM_TOKEN` (hidden input) and `TELEGRAM_CHAT_ID` (optional—can be added later via `/chatid`), then writes `.env` with `chmod 600`. If `.env` already exists, defaults to keeping it (`[Y/n]`).
 
 Re-run `./install.sh` anytime to switch between Lightpanda and Chromium, change concurrency, or adjust the refresh interval. Existing `.env`, `accounts.local.json`, `state.json`, and encrypted accounts are never overwritten.
 
