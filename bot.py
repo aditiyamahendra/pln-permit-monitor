@@ -7,7 +7,9 @@ import hmac
 import html
 import json
 import os
+import queue
 import re
+import secrets
 import subprocess
 import sys
 import threading
@@ -26,19 +28,217 @@ CDP_URL = os.environ.get("CDP_URL", "ws://127.0.0.1:9222")
 WIB = timezone(timedelta(hours=7))
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-MAIN_KEYBOARD = {
-    "keyboard": [
-        [{"text": "📋 Status"}, {"text": "👥 Users"}],
-        [{"text": "🔄 Check Now"}, {"text": "🔍 Watch Permit"}],
-    ],
-    "resize_keyboard": True,
-    "is_persistent": True,
+TEXTS = {
+    "en": {
+        "btn_status": "📋 Status",
+        "btn_approved": "✅ Approved",
+        "btn_check": "🔄 Check Now",
+        "btn_settings": "⚙️ Settings",
+        "btn_users": "👥 Users",
+        "btn_licenses": "🪪 Licenses",
+        "btn_lang": "🌐 Language: EN",
+        "btn_help": "❓ Help",
+        "btn_back_settings": "⬅️ Settings",
+        "btn_back_users": "⬅️ Back to Users",
+        "btn_back": "⬅️ Back",
+        "btn_add_user": "➕ Add User",
+        "btn_remove_user": "➖ Remove User",
+        "btn_cancel": "Cancel",
+        "settings_title": "⚙️ <b>Settings</b>",
+        "settings_desc": "Manage language, monitored users, and commands:",
+        "lang_updated": "🌐 Language switched to <b>English</b>.",
+        "lang_usage": "Usage: <code>/lang en</code> or <code>/lang id</code>",
+        "help_text": (
+            "⚡ <b>PLN Inspekta Permit Monitor</b>\n\n"
+            "• <b>📋 Status</b> — Active permits &amp; bottlenecks\n"
+            "• <b>✅ Approved</b> — Approved permits &amp; instant PDFs\n"
+            "• <b>🔄 Check Now</b> — Run live check across all accounts\n"
+            "• <b>⚙️ Settings</b> — Users, language (EN/ID) &amp; help\n"
+            "• <b>/watch &lt;form/url&gt;</b> — Track a specific permit\n"
+            "• <b>/find &lt;keyword&gt;</b> — Search by job, location, user, or form no.\n"
+            "• <b>/pdf &lt;form no.&gt;</b> — Instant PDF (add <code>refresh</code> to re-fetch)\n"
+            "• <b>/lang &lt;en|id&gt;</b> — Switch bot language"
+        ),
+        "cancelled": "Cancelled.",
+        "loading": "⏳ Loading...",
+        "unauthorized": "Unauthorized",
+        "use_menu": "Use the menu buttons below:",
+        "active_user_title": "📋 <b>Active Permits — {label} ({cnt})</b>",
+        "active_all_title": "📋 <b>Active Permits — All Users ({cnt})</b>",
+        "no_active_user": "No active permits found for <b>{label}</b>.",
+        "no_active_all": "No active permits currently tracked.",
+        "approved_btn": "✅ Approved Permits ({cnt})",
+        "approved_all_btn": "✅ All Approved Permits ({cnt})",
+        "approved_user_title": "✅ <b>Approved Permits — {label} ({cnt})</b>",
+        "approved_all_title": "✅ <b>Approved Permits ({cnt})</b>",
+        "no_approved": "No approved permits recorded yet.",
+        "approved_hint": "Tap a button below to download (<code>⚡</code> = instant cached PDF):\n",
+        "approved_more": "\n<i>Showing latest {max_items} of {total}. Use /find &lt;keyword&gt; or /pdf &lt;no. form&gt; for older permits.</i>",
+        "find_empty": "❌ Please enter a keyword after /find.",
+        "find_none": "🔎 No permits matched <code>{q}</code>.",
+        "find_title": '🔎 <b>Search Results for "{q}" ({cnt})</b>\n',
+        "users_title": "👥 <b>Monitored Inspekta Users ({cnt})</b>",
+        "users_desc": "Select a user to view active permits or run a live check:\n",
+        "users_none": "<i>No users registered yet. Tap Add User below.</i>",
+        "users_active": "active",
+        "users_check": "🔄 Check {label}",
+        "users_all_status": "📋 All Users Status ({cnt})",
+        "users_remove_empty": "ℹ️ No active users available to remove.",
+        "users_remove_title": "➖ <b>Select a user to remove:</b>",
+        "users_remove_btn": "🗑️ Remove {label}",
+        "users_del_confirm": "⚠️ Remove user <b>{label}</b> from Inspekta monitoring?",
+        "users_del_yes": "✅ Yes, Remove {label}",
+        "users_saved": "✅ Saved user <b>{label}</b> (<code>{user}</code>) securely.\nTap <b>⚙️ Settings → 👥 Users</b> to view or run a live check.",
+        "users_removed": "🗑️ Removed user <b>{label}</b> from monitoring.",
+        "watch_prompt": "🔍 Reply with the <b>Nomor Formulir</b> (e.g. <code>0013/25002540/XII/2026</code>) or full Inspekta permit URL:",
+        "watch_start": "🔍 Searching for <code>{target}</code> across your accounts...",
+        "find_prompt": "🔎 Reply with a keyword (e.g. <code>Kapasitor</code>, <code>Nganjuk</code>, <code>Yazid</code>, or form number):",
+        "pdf_prompt": "📄 Reply with the <b>Nomor Formulir</b> (e.g. <code>0048/25002530/XII/2026</code>) or full Inspekta permit URL to download its PDF:",
+        "pdf_missing": "❌ Please provide a permit number or URL.",
+        "pdf_start": "📄 Fetching PDF for <code>{target}</code>...",
+        "check_start": "🔄 Triggered live check across all accounts...",
+        "check_user_start": "🔄 Triggered live check for <b>{label}</b>...",
+        "job_queued": "⏳ Another job is running. Added to queue (#{pos}).",
+        "job_dup_running": "⏳ That job is already running. Please wait for it to finish.",
+        "job_dup_queued": "⏳ That job is already in the queue (#{pos}).",
+        "job_failed": "⚠️ <code>monitor.py</code> failed during <code>{cmd}</code> (exit {code}).",
+        "job_timeout": "⚠️ <code>{cmd}</code> timed out after 5 minutes.",
+        "job_error": "⚠️ Error running <code>{cmd}</code>: <code>{err}</code>",
+        "wiz_step1": "➕ <b>Step 1/3 — Display Label</b>\nReply with the <b>User Display Label</b> (e.g. <code>Budi</code>) or /cancel:",
+        "wiz_bad_label": "❌ Invalid label. Reply with a display name (e.g. <code>Budi</code>) or /cancel:",
+        "wiz_step2": "➕ <b>Step 2/3 — Username</b>\nLabel: <b>{label}</b>\n\nReply with the <b>Inspekta Username</b> (e.g. <code>JBM_233</code>) or /cancel:",
+        "wiz_bad_user": "❌ Invalid username. Reply with the Inspekta username or /cancel:",
+        "wiz_step3": "➕ <b>Step 3/3 — Password</b>\nAccount: <b>{label}</b> (<code>{user}</code>)\n\nReply with the <b>Inspekta Password</b> (will be deleted immediately):",
+        "lic_title": "🪪 <b>K3 Licenses ({cnt})</b>",
+        "lic_none": "<i>No licenses recorded yet. Tap Add License below.</i>",
+        "lic_add_btn": "➕ Add License",
+        "lic_pick_title": "🪪 <b>Add License — Select Person</b>\nPick a monitored user or choose Other:",
+        "lic_pick_other": "➕ Other / External",
+        "lic_step1": "🪪 <b>Step 1/3 — Name</b>\nReply with the <b>Person's Name</b> (e.g. <code>Budi</code>) or /cancel:",
+        "lic_bad_name": "❌ Invalid name. Reply with a name or /cancel:",
+        "lic_step2": "🪪 <b>Step 2/3 — License Type</b>\nPerson: <b>{label}</b>\n\nReply with the <b>License Type</b> (e.g. <code>Pengawas K3</code>, <code>AK3U</code>) or /cancel:",
+        "lic_bad_type": "❌ Invalid license type. Reply with a license name or /cancel:",
+        "lic_step3": "🪪 <b>Step 3/3 — Expiry Date</b>\n{label} — <b>{lic}</b>\n\nReply with the expiry date in <code>YYYY-MM-DD</code> format (e.g. <code>2027-06-30</code>) or /cancel:",
+        "lic_bad_date": "❌ Invalid date. Use <code>YYYY-MM-DD</code> (e.g. <code>2027-06-30</code>) or /cancel:",
+        "lic_saved": "✅ Saved license <b>{lic}</b> for <b>{label}</b> (expires <code>{exp}</code>).",
+        "lic_edit_prompt": "✏️ <b>Update Expiry Date</b>\n{label} — <b>{lic}</b>\nCurrent: <code>{exp}</code>\n\nReply with the new date (<code>YYYY-MM-DD</code>) or /cancel:",
+        "lic_updated": "✅ Updated <b>{label}</b> — <b>{lic}</b> expiry to <code>{exp}</code> (reminders reset).",
+        "lic_del_confirm": "⚠️ Remove license <b>{lic}</b> for <b>{label}</b>?",
+        "lic_del_yes": "✅ Yes, Remove",
+        "lic_removed": "🗑️ Removed license <b>{lic}</b> for <b>{label}</b>.",
+        "lic_expired": "Expired {days}d ago",
+        "lic_days_left": "{days}d left",
+        "lic_not_found": "⚠️ License not found.",
+    },
+    "id": {
+        "btn_status": "📋 Status",
+        "btn_approved": "✅ Disetujui",
+        "btn_check": "🔄 Cek Sekarang",
+        "btn_settings": "⚙️ Pengaturan",
+        "btn_users": "👥 Pengguna",
+        "btn_licenses": "🪪 Lisensi",
+        "btn_lang": "🌐 Bahasa: ID",
+        "btn_help": "❓ Bantuan",
+        "btn_back_settings": "⬅️ Pengaturan",
+        "btn_back_users": "⬅️ Kembali ke Pengguna",
+        "btn_back": "⬅️ Kembali",
+        "btn_add_user": "➕ Tambah Pengguna",
+        "btn_remove_user": "➖ Hapus Pengguna",
+        "btn_cancel": "Batal",
+        "settings_title": "⚙️ <b>Pengaturan</b>",
+        "settings_desc": "Atur bahasa, daftar pengguna, dan panduan perintah:",
+        "lang_updated": "🌐 Bahasa diubah ke <b>Bahasa Indonesia</b>.",
+        "lang_usage": "Penggunaan: <code>/lang en</code> atau <code>/lang id</code>",
+        "help_text": (
+            "⚡ <b>PLN Inspekta Permit Monitor</b>\n\n"
+            "• <b>📋 Status</b> — Izin aktif &amp; antrean persetujuan\n"
+            "• <b>✅ Disetujui</b> — Izin disetujui &amp; PDF instan\n"
+            "• <b>🔄 Cek Sekarang</b> — Cek langsung semua akun\n"
+            "• <b>⚙️ Pengaturan</b> — Pengguna, bahasa (EN/ID) &amp; bantuan\n"
+            "• <b>/watch &lt;no. form/url&gt;</b> — Pantau izin tertentu\n"
+            "• <b>/find &lt;kata kunci&gt;</b> — Cari judul, lokasi, pengguna, atau no. form\n"
+            "• <b>/pdf &lt;no. form&gt;</b> — PDF instan (tambah <code>refresh</code> untuk muat ulang)\n"
+            "• <b>/lang &lt;en|id&gt;</b> — Ganti bahasa bot"
+        ),
+        "cancelled": "Dibatalkan.",
+        "loading": "⏳ Memuat...",
+        "unauthorized": "Tidak diizinkan",
+        "use_menu": "Gunakan tombol menu di bawah:",
+        "active_user_title": "📋 <b>Izin Aktif — {label} ({cnt})</b>",
+        "active_all_title": "📋 <b>Izin Aktif — Semua Pengguna ({cnt})</b>",
+        "no_active_user": "Tidak ada izin aktif untuk <b>{label}</b>.",
+        "no_active_all": "Belum ada izin aktif yang dipantau.",
+        "approved_btn": "✅ Izin Disetujui ({cnt})",
+        "approved_all_btn": "✅ Semua Izin Disetujui ({cnt})",
+        "approved_user_title": "✅ <b>Izin Disetujui — {label} ({cnt})</b>",
+        "approved_all_title": "✅ <b>Izin Disetujui ({cnt})</b>",
+        "no_approved": "Belum ada izin yang disetujui.",
+        "approved_hint": "Ketuk tombol di bawah untuk unduh (<code>⚡</code> = PDF cache instan):\n",
+        "approved_more": "\n<i>Menampilkan {max_items} terbaru dari {total}. Gunakan /find &lt;kata kunci&gt; atau /pdf &lt;no. form&gt; untuk izin lama.</i>",
+        "find_empty": "❌ Masukkan kata kunci setelah /find.",
+        "find_none": "🔎 Tidak ada izin yang cocok dengan <code>{q}</code>.",
+        "find_title": '🔎 <b>Hasil Pencarian "{q}" ({cnt})</b>\n',
+        "users_title": "👥 <b>Pengguna Inspekta Dipantau ({cnt})</b>",
+        "users_desc": "Pilih pengguna untuk melihat izin aktif atau cek langsung:\n",
+        "users_none": "<i>Belum ada pengguna terdaftar. Ketuk Tambah Pengguna di bawah.</i>",
+        "users_active": "aktif",
+        "users_check": "🔄 Cek {label}",
+        "users_all_status": "📋 Status Semua Pengguna ({cnt})",
+        "users_remove_empty": "ℹ️ Tidak ada pengguna aktif untuk dihapus.",
+        "users_remove_title": "➖ <b>Pilih pengguna yang akan dihapus:</b>",
+        "users_remove_btn": "🗑️ Hapus {label}",
+        "users_del_confirm": "⚠️ Hapus pengguna <b>{label}</b> dari pemantauan Inspekta?",
+        "users_del_yes": "✅ Ya, Hapus {label}",
+        "users_saved": "✅ Pengguna <b>{label}</b> (<code>{user}</code>) tersimpan aman.\nKetuk <b>⚙️ Pengaturan → 👥 Pengguna</b> untuk melihat atau cek langsung.",
+        "users_removed": "🗑️ Pengguna <b>{label}</b> dihapus dari pemantauan.",
+        "watch_prompt": "🔍 Balas dengan <b>Nomor Formulir</b> (mis. <code>0013/25002540/XII/2026</code>) atau URL izin Inspekta:",
+        "watch_start": "🔍 Mencari <code>{target}</code> di akun Anda...",
+        "find_prompt": "🔎 Balas dengan kata kunci (mis. <code>Kapasitor</code>, <code>Nganjuk</code>, <code>Yazid</code>, atau no. form):",
+        "pdf_prompt": "📄 Balas dengan <b>Nomor Formulir</b> (mis. <code>0048/25002530/XII/2026</code>) atau URL izin Inspekta untuk unduh PDF:",
+        "pdf_missing": "❌ Masukkan nomor izin atau URL.",
+        "pdf_start": "📄 Mengambil PDF untuk <code>{target}</code>...",
+        "check_start": "🔄 Cek langsung semua akun dimulai...",
+        "check_user_start": "🔄 Cek langsung untuk <b>{label}</b> dimulai...",
+        "job_queued": "⏳ Proses lain sedang berjalan. Masuk antrean (#{pos}).",
+        "job_dup_running": "⏳ Proses tersebut sedang berjalan. Mohon tunggu selesai.",
+        "job_dup_queued": "⏳ Proses tersebut sudah ada di antrean (#{pos}).",
+        "job_failed": "⚠️ <code>monitor.py</code> gagal saat <code>{cmd}</code> (exit {code}).",
+        "job_timeout": "⚠️ <code>{cmd}</code> timeout setelah 5 menit.",
+        "job_error": "⚠️ Error menjalankan <code>{cmd}</code>: <code>{err}</code>",
+        "wiz_step1": "➕ <b>Langkah 1/3 — Nama Label</b>\nBalas dengan <b>Label Tampilan Pengguna</b> (mis. <code>Budi</code>) atau /cancel:",
+        "wiz_bad_label": "❌ Label tidak valid. Balas dengan nama tampilan (mis. <code>Budi</code>) atau /cancel:",
+        "wiz_step2": "➕ <b>Langkah 2/3 — Username</b>\nLabel: <b>{label}</b>\n\nBalas dengan <b>Username Inspekta</b> (mis. <code>JBM_233</code>) atau /cancel:",
+        "wiz_bad_user": "❌ Username tidak valid. Balas dengan username Inspekta atau /cancel:",
+        "wiz_step3": "➕ <b>Langkah 3/3 — Password</b>\nAkun: <b>{label}</b> (<code>{user}</code>)\n\nBalas dengan <b>Password Inspekta</b> (akan langsung dihapus):",
+        "lic_title": "🪪 <b>Lisensi K3 ({cnt})</b>",
+        "lic_none": "<i>Belum ada lisensi tercatat. Ketuk Tambah Lisensi di bawah.</i>",
+        "lic_add_btn": "➕ Tambah Lisensi",
+        "lic_pick_title": "🪪 <b>Tambah Lisensi — Pilih Nama</b>\nPilih pengguna terdaftar atau pilih Lainnya:",
+        "lic_pick_other": "➕ Lainnya / Eksternal",
+        "lic_step1": "🪪 <b>Langkah 1/3 — Nama</b>\nBalas dengan <b>Nama Personel</b> (mis. <code>Budi</code>) atau /cancel:",
+        "lic_bad_name": "❌ Nama tidak valid. Balas dengan nama atau /cancel:",
+        "lic_step2": "🪪 <b>Langkah 2/3 — Jenis Lisensi</b>\nNama: <b>{label}</b>\n\nBalas dengan <b>Jenis Lisensi</b> (mis. <code>Pengawas K3</code>, <code>AK3U</code>) atau /cancel:",
+        "lic_bad_type": "❌ Jenis lisensi tidak valid. Balas dengan nama lisensi atau /cancel:",
+        "lic_step3": "🪪 <b>Langkah 3/3 — Tanggal Berakhir</b>\n{label} — <b>{lic}</b>\n\nBalas dengan tanggal berakhir format <code>YYYY-MM-DD</code> (mis. <code>2027-06-30</code>) atau /cancel:",
+        "lic_bad_date": "❌ Tanggal tidak valid. Gunakan format <code>YYYY-MM-DD</code> (mis. <code>2027-06-30</code>) atau /cancel:",
+        "lic_saved": "✅ Lisensi <b>{lic}</b> untuk <b>{label}</b> tersimpan (berakhir <code>{exp}</code>).",
+        "lic_edit_prompt": "✏️ <b>Ubah Tanggal Berakhir</b>\n{label} — <b>{lic}</b>\nSaat ini: <code>{exp}</code>\n\nBalas dengan tanggal baru (<code>YYYY-MM-DD</code>) atau /cancel:",
+        "lic_updated": "✅ Masa berlaku <b>{label}</b> — <b>{lic}</b> diperbarui ke <code>{exp}</code> (pengingat direset).",
+        "lic_del_confirm": "⚠️ Hapus lisensi <b>{lic}</b> milik <b>{label}</b>?",
+        "lic_del_yes": "✅ Ya, Hapus",
+        "lic_removed": "🗑️ Lisensi <b>{lic}</b> milik <b>{label}</b> dihapus.",
+        "lic_expired": "Kedaluwarsa {days} hari lalu",
+        "lic_days_left": "{days} hari lagi",
+        "lic_not_found": "⚠️ Lisensi tidak ditemukan.",
+    },
 }
 
 MENU_COMMANDS = {
-    "/start", "/help", "/status", "/users", "/check", "/watch",
-    "/pdf", "/find", "/cancel", "/chatid",
-    "🏠 Menu", "📋 Status", "👥 Users", "🔄 Check Now", "🔍 Watch Permit",
+    "/start", "/help", "/status", "/approved", "/users", "/license", "/licenses", "/settings", "/lang",
+    "/check", "/watch", "/pdf", "/find", "/cancel", "/chatid",
+    "🏠 Menu", "📋 Status", "✅ Approved", "✅ Disetujui",
+    "🔄 Check Now", "🔄 Cek Sekarang", "⚙️ Settings", "⚙️ Pengaturan",
+    "👥 Users", "👥 Pengguna",
 }
 
 TOKEN = os.environ.get("TELEGRAM_TOKEN", "").strip()
@@ -46,6 +246,46 @@ ALLOWED_CHATS = {
     c.strip() for c in os.environ.get("TELEGRAM_CHAT_ID", "").split(",") if c.strip()
 }
 CONFIG_LOCK = threading.Lock()
+JOB_QUEUE: queue.Queue = queue.Queue()
+QUEUE_LOCK = threading.Lock()
+ACTIVE_JOB: tuple[str, str] | None = None
+QUEUED_JOBS: list[tuple[str, str]] = []
+WORKER_STARTED = False
+
+
+def get_lang() -> str:
+    lang = str(load_json("config.json", {}).get("lang") or "en").lower()
+    return lang if lang in TEXTS else "en"
+
+
+def set_lang(lang: str) -> str:
+    clean = lang if lang in TEXTS else "en"
+    with CONFIG_LOCK:
+        cfg = load_json("config.json", {})
+        cfg["lang"] = clean
+        save_json("config.json", cfg)
+    return clean
+
+
+def t(key: str, **kwargs) -> str:
+    table = TEXTS[get_lang()]
+    s = table.get(key) or TEXTS["en"][key]
+    return s.format(**kwargs) if kwargs else s
+
+
+def main_keyboard() -> dict:
+    return {
+        "keyboard": [
+            [{"text": t("btn_status")}, {"text": t("btn_approved")}],
+            [{"text": t("btn_check")}, {"text": t("btn_settings")}],
+        ],
+        "resize_keyboard": True,
+        "is_persistent": True,
+    }
+
+
+def wizard_key(chat_id: str, user_id: str) -> str:
+    return f"{chat_id}:{user_id}" 
 
 
 def is_authorized(chat_id: str) -> bool:
@@ -306,19 +546,19 @@ def show_status(chat_id: str, filter_label: str | None = None, thread_id=None) -
     approved_cnt = sum(1 for p in all_permits if is_pdf_ready(p) and matches_user(p, filter_label))
 
     cb_data = f"approved:user:{urllib.parse.quote(filter_label, safe='')}" if filter_label else "approved:all"
-    approved_markup = {"inline_keyboard": [[{"text": f"✅ Approved Permits ({approved_cnt})", "callback_data": cb_data}]]}
+    approved_markup = {"inline_keyboard": [[{"text": t("approved_btn", cnt=approved_cnt), "callback_data": cb_data}]]}
 
     title = (
-        f"📋 <b>Active Permits — {esc(filter_label)} ({len(active)})</b>"
+        t("active_user_title", label=esc(filter_label), cnt=len(active))
         if filter_label
-        else f"📋 <b>Active Permits — All Users ({len(active)})</b>"
+        else t("active_all_title", cnt=len(active))
     )
 
     if not active:
         msg = (
-            f"{title}\n\nNo active permits found for <b>{esc(filter_label)}</b>."
+            f"{title}\n\n{t('no_active_user', label=esc(filter_label))}"
             if filter_label
-            else f"{title}\n\nNo active permits currently tracked."
+            else f"{title}\n\n{t('no_active_all')}"
         )
         send_msg(chat_id, msg, approved_markup, thread_id)
         return
@@ -377,7 +617,7 @@ def show_status(chat_id: str, filter_label: str | None = None, thread_id=None) -
         chunks.append(buf.strip())
 
     for i, chunk in enumerate(chunks):
-        send_msg(chat_id, chunk, approved_markup if i == len(chunks) - 1 else MAIN_KEYBOARD, thread_id)
+        send_msg(chat_id, chunk, approved_markup if i == len(chunks) - 1 else main_keyboard(), thread_id)
 
 
 def show_approved(chat_id: str, filter_label: str | None = None, thread_id=None) -> None:
@@ -399,22 +639,22 @@ def show_approved(chat_id: str, filter_label: str | None = None, thread_id=None)
     approved.sort(key=lambda p: 0 if str(p.get("status") or "").strip().lower() == "in progress" else 1)
 
     title = (
-        f"✅ <b>Approved Permits — {esc(filter_label)} ({len(approved)})</b>"
+        t("approved_user_title", label=esc(filter_label), cnt=len(approved))
         if filter_label
-        else f"✅ <b>Approved Permits ({len(approved)})</b>"
+        else t("approved_all_title", cnt=len(approved))
     )
     if not approved:
         markup = (
-            {"inline_keyboard": [[{"text": f"✅ All Approved Permits ({len(all_approved)})", "callback_data": "approved:all"}]]}
+            {"inline_keyboard": [[{"text": t("approved_all_btn", cnt=len(all_approved)), "callback_data": "approved:all"}]]}
             if (filter_label and all_approved)
-            else MAIN_KEYBOARD
+            else main_keyboard()
         )
-        send_msg(chat_id, f"{title}\n\nNo approved permits recorded yet.", markup, thread_id)
+        send_msg(chat_id, f"{title}\n\n{t('no_approved')}", markup, thread_id)
         return
 
     max_items = 15
     shown = approved[:max_items]
-    lines = [title, "Tap a button below to download (<code>⚡</code> = instant cached PDF):\n"]
+    lines = [title, t("approved_hint")]
     kb = []
     for i, p in enumerate(shown, 1):
         form_no = p.get("nomor_formulir") if (p.get("nomor_formulir") and p.get("nomor_formulir") != "-") else p.get("id")
@@ -439,9 +679,9 @@ def show_approved(chat_id: str, filter_label: str | None = None, thread_id=None)
         kb.append([{"text": f"📥 {zap}PDF #{i} — {form_no}", "callback_data": f"pdf:{p.get('id')}"}])
 
     if len(approved) > max_items:
-        lines.append(f"\n<i>Showing latest {max_items} of {len(approved)}. Use /find &lt;keyword&gt; or /pdf &lt;no. form&gt; for older permits.</i>")
+        lines.append(t("approved_more", max_items=max_items, total=len(approved)))
     if filter_label and len(all_approved) > len(approved):
-        kb.append([{"text": f"✅ All Approved Permits ({len(all_approved)})", "callback_data": "approved:all"}])
+        kb.append([{"text": t("approved_all_btn", cnt=len(all_approved)), "callback_data": "approved:all"}])
 
     send_msg(chat_id, "\n".join(lines), {"inline_keyboard": kb}, thread_id)
 
@@ -449,7 +689,7 @@ def show_approved(chat_id: str, filter_label: str | None = None, thread_id=None)
 def search_permits(chat_id: str, keyword: str, thread_id=None) -> None:
     q = keyword.strip().lower()
     if not q:
-        send_msg(chat_id, "❌ Please enter a keyword after /find.", MAIN_KEYBOARD, thread_id)
+        send_msg(chat_id, t("find_empty"), main_keyboard(), thread_id)
         return
     state = load_json("state.json", {})
     matches = []
@@ -461,10 +701,10 @@ def search_permits(chat_id: str, keyword: str, thread_id=None) -> None:
         if q in hay:
             matches.append(p)
     if not matches:
-        send_msg(chat_id, f"🔎 No permits matched <code>{esc(keyword)}</code>.", MAIN_KEYBOARD, thread_id)
+        send_msg(chat_id, t("find_none", q=esc(keyword)), main_keyboard(), thread_id)
         return
     matches.sort(key=lambda p: str(p.get("tgl_mulai") or p.get("last_checked") or ""), reverse=True)
-    lines = [f'🔎 <b>Search Results for "{esc(keyword)}" ({len(matches)})</b>\n']
+    lines = [t("find_title", q=esc(keyword), cnt=len(matches))]
     kb = []
     for i, p in enumerate(matches[:10], 1):
         form_no = p.get("nomor_formulir") if (p.get("nomor_formulir") and p.get("nomor_formulir") != "-") else p.get("id")
@@ -485,7 +725,82 @@ def search_permits(chat_id: str, keyword: str, thread_id=None) -> None:
         if is_pdf_ready(p):
             zap = "⚡ " if p.get("pdf_file_id") else ""
             kb.append([{"text": f"📥 {zap}PDF #{i} — {form_no}", "callback_data": f"pdf:{p.get('id')}"}])
-    send_msg(chat_id, "\n".join(lines), {"inline_keyboard": kb} if kb else MAIN_KEYBOARD, thread_id)
+    send_msg(chat_id, "\n".join(lines), {"inline_keyboard": kb} if kb else main_keyboard(), thread_id)
+
+
+def show_settings_menu(chat_id: str, edit_msg_id: int | None = None, thread_id=None) -> None:
+    text = f"{t('settings_title')}\n{t('settings_desc')}"
+    markup = {
+        "inline_keyboard": [
+            [{"text": t("btn_users"), "callback_data": "users:menu"}],
+            [{"text": t("btn_licenses"), "callback_data": "lic:menu"}],
+            [{"text": t("btn_lang"), "callback_data": "lang:toggle"}],
+            [{"text": t("btn_help"), "callback_data": "settings:help"}],
+        ]
+    }
+    if edit_msg_id:
+        edit_msg(chat_id, edit_msg_id, text, markup)
+    else:
+        send_msg(chat_id, text, markup, thread_id)
+
+
+def _parse_iso_date(s: str) -> datetime | None:
+    try:
+        return datetime.strptime(s.strip(), "%Y-%m-%d").replace(tzinfo=WIB)
+    except ValueError:
+        return None
+
+
+def show_licenses_menu(chat_id: str, edit_msg_id: int | None = None, thread_id=None) -> None:
+    cfg = load_json("config.json", {})
+    lics = sorted(cfg.get("licenses") or [], key=lambda x: str(x.get("expires") or "9999-99-99"))
+    today = datetime.now(WIB).date()
+    lines = [t("lic_title", cnt=len(lics)), ""]
+    kb = []
+    if not lics:
+        lines.append(t("lic_none"))
+    for lic in lics:
+        lid = lic.get("id") or ""
+        lbl = lic.get("label") or "-"
+        lname = lic.get("license_name") or "-"
+        exp = lic.get("expires") or "-"
+        dt = _parse_iso_date(exp)
+        if dt:
+            days = (dt.date() - today).days
+            if days <= 0:
+                badge, status_txt = "🔴", t("lic_expired", days=abs(days))
+            elif days <= 90:
+                badge, status_txt = "🟠", t("lic_days_left", days=days)
+            elif days <= 180:
+                badge, status_txt = "🟡", t("lic_days_left", days=days)
+            else:
+                badge, status_txt = "🟢", t("lic_days_left", days=days)
+        else:
+            badge, status_txt = "⚪", exp
+        lines.append(f"{badge} <b>{esc(lbl)}</b> — {esc(lname)}\n    <code>{esc(exp)}</code> ({status_txt})")
+        kb.append([
+            {"text": f"✏️ {lbl} · {lname}"[:38], "callback_data": f"lic:edit:{lid}"},
+            {"text": "🗑️", "callback_data": f"lic:del_confirm:{lid}"},
+        ])
+    kb.append([{"text": t("lic_add_btn"), "callback_data": "lic:add"}])
+    kb.append([{"text": t("btn_back_settings"), "callback_data": "settings:menu"}])
+    text = "\n".join(lines)
+    markup = {"inline_keyboard": kb}
+    if edit_msg_id:
+        edit_msg(chat_id, edit_msg_id, text, markup)
+    else:
+        send_msg(chat_id, text, markup, thread_id)
+
+
+def show_license_user_picker(chat_id: str, edit_msg_id: int) -> None:
+    users = get_known_users(load_json("config.json", {}), load_json("state.json", {}))
+    rows = [
+        [{"text": f"👤 {u['label']}", "callback_data": f"lic:pick:{urllib.parse.quote(u['label'], safe='')}"}]
+        for u in users
+    ]
+    rows.append([{"text": t("lic_pick_other"), "callback_data": "lic:pick_other"}])
+    rows.append([{"text": t("btn_back"), "callback_data": "lic:menu"}])
+    edit_msg(chat_id, edit_msg_id, t("lic_pick_title"), {"inline_keyboard": rows})
 
 
 def show_users_menu(chat_id: str, edit_msg_id: int | None = None, thread_id=None) -> None:
@@ -495,27 +810,28 @@ def show_users_menu(chat_id: str, edit_msg_id: int | None = None, thread_id=None
     active = [p for p in state.values() if not p.get("archived")]
 
     lines = [
-        f"👥 <b>Monitored Inspekta Users ({len(users)})</b>",
-        "Select a user to view active permits or run a live check:\n",
+        t("users_title", cnt=len(users)),
+        t("users_desc"),
     ]
     kb = []
     for u in users:
         lbl = u["label"]
         cnt = sum(1 for p in active if matches_user(p, lbl))
         utag = f" (<code>{esc(u['user'])}</code>)" if u["user"] else ""
-        lines.append(f"• <b>{esc(lbl)}</b>{utag} — {cnt} active")
+        lines.append(f"• <b>{esc(lbl)}</b>{utag} — {cnt} {t('users_active')}")
         enc = urllib.parse.quote(lbl, safe="")
         kb.append([
             {"text": f"📋 {lbl} ({cnt})", "callback_data": f"user:status:{enc}"},
-            {"text": f"🔄 Check {lbl}", "callback_data": f"user:check:{enc}"},
+            {"text": t("users_check", label=lbl), "callback_data": f"user:check:{enc}"},
         ])
     if not users:
-        lines.append("<i>No users registered yet. Tap Add User below.</i>")
-    kb.append([{"text": f"📋 All Users Status ({len(active)})", "callback_data": "status:all"}])
+        lines.append(t("users_none"))
+    kb.append([{"text": t("users_all_status", cnt=len(active)), "callback_data": "status:all"}])
     kb.append([
-        {"text": "➕ Add User", "callback_data": "user:add"},
-        {"text": "➖ Remove User", "callback_data": "user:remove_menu"},
+        {"text": t("btn_add_user"), "callback_data": "user:add"},
+        {"text": t("btn_remove_user"), "callback_data": "user:remove_menu"},
     ])
+    kb.append([{"text": t("btn_back_settings"), "callback_data": "settings:menu"}])
     text = "\n".join(lines)
     markup = {"inline_keyboard": kb}
     if edit_msg_id:
@@ -527,27 +843,46 @@ def show_users_menu(chat_id: str, edit_msg_id: int | None = None, thread_id=None
 def show_remove_user_menu(chat_id: str, edit_msg_id: int) -> None:
     users = get_known_users(load_json("config.json", {}), load_json("state.json", {}))
     if not users:
-        edit_msg(chat_id, edit_msg_id, "ℹ️ No active users available to remove.", {"inline_keyboard": [[{"text": "⬅️ Back to Users", "callback_data": "users:menu"}]]})
+        edit_msg(chat_id, edit_msg_id, t("users_remove_empty"), {"inline_keyboard": [[{"text": t("btn_back_users"), "callback_data": "users:menu"}]]})
         return
     rows = [
-        [{"text": f"🗑️ Remove {u['label']}" + (f" ({u['user']})" if u['user'] else ""), "callback_data": f"user:del_confirm:{urllib.parse.quote(u['label'], safe='')}"}]
+        [{"text": t("users_remove_btn", label=u["label"]) + (f" ({u['user']})" if u["user"] else ""), "callback_data": f"user:del_confirm:{urllib.parse.quote(u['label'], safe='')}"}]
         for u in users
     ]
-    rows.append([{"text": "⬅️ Back", "callback_data": "users:menu"}])
-    edit_msg(chat_id, edit_msg_id, "➖ <b>Select a user to remove:</b>", {"inline_keyboard": rows})
+    rows.append([{"text": t("btn_back"), "callback_data": "users:menu"}])
+    edit_msg(chat_id, edit_msg_id, t("users_remove_title"), {"inline_keyboard": rows})
 
 
 # -------------------- Account Wizard (local config.json) --------------------
 
-def clear_wizard() -> None:
+def clear_wizard(chat_id: str, user_id: str) -> None:
+    wk = wizard_key(chat_id, user_id)
     with CONFIG_LOCK:
         cfg = load_json("config.json", {})
-        if "pending_wizard" in cfg:
-            cfg.pop("pending_wizard", None)
+        changed = bool(cfg.pop("pending_wizard", None))
+        wizards = cfg.get("pending_wizards") or {}
+        if wk in wizards:
+            wizards.pop(wk, None)
+            cfg["pending_wizards"] = wizards
+            changed = True
+        if changed:
             save_json("config.json", cfg)
 
 
-def save_new_account(chat_id: str, new_acc: dict, thread_id=None) -> None:
+def set_wizard(chat_id: str, user_id: str, data: dict) -> None:
+    now_ms = int(time.time() * 1000)
+    wk = wizard_key(chat_id, user_id)
+    with CONFIG_LOCK:
+        cfg = load_json("config.json", {})
+        cfg.pop("pending_wizard", None)
+        wizards = {k: v for k, v in (cfg.get("pending_wizards") or {}).items() if v.get("expires", 0) > now_ms}
+        wizards[wk] = data
+        cfg["pending_wizards"] = wizards
+        save_json("config.json", cfg)
+
+
+def save_new_account(chat_id: str, user_id: str, new_acc: dict, thread_id=None) -> None:
+    wk = wizard_key(chat_id, user_id)
     with CONFIG_LOCK:
         cfg = load_json("config.json", {})
         accounts = []
@@ -568,18 +903,21 @@ def save_new_account(chat_id: str, new_acc: dict, thread_id=None) -> None:
         cfg["encrypted_accounts"] = encrypt_secret(json.dumps(accounts), TOKEN)
         cfg["accounts_meta"] = list(meta_map.values())
         cfg.pop("pending_wizard", None)
+        wizards = cfg.get("pending_wizards") or {}
+        wizards.pop(wk, None)
+        cfg["pending_wizards"] = wizards
         save_json("config.json", cfg)
 
     send_msg(
         chat_id,
-        f"✅ Saved user <b>{esc(new_acc['label'])}</b> (<code>{esc(new_acc['user'])}</code>) securely.\n"
-        f"Tap <b>👥 Users</b> to view or run a live check.",
-        MAIN_KEYBOARD,
+        t("users_saved", label=esc(new_acc["label"]), user=esc(new_acc["user"])),
+        main_keyboard(),
         thread_id,
     )
 
 
-def remove_account(chat_id: str, label: str, thread_id=None) -> None:
+def remove_account(chat_id: str, user_id: str, label: str, thread_id=None) -> None:
+    wk = wizard_key(chat_id, user_id)
     with CONFIG_LOCK:
         cfg = load_json("config.json", {})
         accounts = []
@@ -595,25 +933,29 @@ def remove_account(chat_id: str, label: str, thread_id=None) -> None:
         disabled.add(label)
         cfg["disabled_accounts"] = sorted(disabled)
         cfg.pop("pending_wizard", None)
+        wizards = cfg.get("pending_wizards") or {}
+        wizards.pop(wk, None)
+        cfg["pending_wizards"] = wizards
         save_json("config.json", cfg)
 
-    send_msg(chat_id, f"🗑️ Removed user <b>{esc(label)}</b> from monitoring.", MAIN_KEYBOARD, thread_id)
+    send_msg(chat_id, t("users_removed", label=esc(label)), main_keyboard(), thread_id)
 
 
 # -------------------- Dispatch & Instant Cached PDF --------------------
 
-def run_monitor_async(chat_id: str, cmd: str, target: str, confirm_msg: str, thread_id=None) -> None:
-    send_msg(chat_id, confirm_msg, MAIN_KEYBOARD, thread_id)
-
-    def _worker():
-        lock_fd = open(LOCK_FILE, "w")
+def _queue_worker() -> None:
+    global ACTIVE_JOB
+    while True:
+        chat_id, cmd, target, thread_id = JOB_QUEUE.get()
+        key = (cmd, target)
+        with QUEUE_LOCK:
+            if key in QUEUED_JOBS:
+                QUEUED_JOBS.remove(key)
+            ACTIVE_JOB = key
+        lock_fd = None
         try:
-            fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            lock_fd.close()
-            send_msg(chat_id, "⏳ A check is already running on Hub. Please wait a minute and try again.", MAIN_KEYBOARD, thread_id)
-            return
-        try:
+            lock_fd = open(LOCK_FILE, "w")
+            fcntl.flock(lock_fd, fcntl.LOCK_EX)
             env = os.environ.copy()
             env["CDP_URL"] = CDP_URL
             env["EVENT_NAME"] = "repository_dispatch"
@@ -629,19 +971,47 @@ def run_monitor_async(chat_id: str, cmd: str, target: str, confirm_msg: str, thr
             )
             print(f"[bot] Finished monitor.py cmd={cmd} exit={res.returncode}", flush=True)
             if res.returncode != 0:
-                send_msg(chat_id, f"⚠️ <code>monitor.py</code> failed during <code>{esc(cmd)}</code> (exit {res.returncode}).", MAIN_KEYBOARD, thread_id)
+                send_msg(chat_id, t("job_failed", cmd=esc(cmd), code=res.returncode), main_keyboard(), thread_id)
         except subprocess.TimeoutExpired:
-            send_msg(chat_id, f"⚠️ <code>{esc(cmd)}</code> timed out after 5 minutes.", MAIN_KEYBOARD, thread_id)
+            send_msg(chat_id, t("job_timeout", cmd=esc(cmd)), main_keyboard(), thread_id)
         except Exception as e:
-            send_msg(chat_id, f"⚠️ Error running <code>{esc(cmd)}</code>: <code>{esc(e)}</code>", MAIN_KEYBOARD, thread_id)
+            send_msg(chat_id, t("job_error", cmd=esc(cmd), err=esc(e)), main_keyboard(), thread_id)
         finally:
-            try:
-                fcntl.flock(lock_fd, fcntl.LOCK_UN)
-                lock_fd.close()
-            except Exception:
-                pass
+            with QUEUE_LOCK:
+                ACTIVE_JOB = None
+            if lock_fd is not None:
+                try:
+                    fcntl.flock(lock_fd, fcntl.LOCK_UN)
+                    lock_fd.close()
+                except Exception:
+                    pass
+            JOB_QUEUE.task_done()
 
-    threading.Thread(target=_worker, daemon=True).start()
+
+def _ensure_worker() -> None:
+    global WORKER_STARTED
+    with QUEUE_LOCK:
+        if not WORKER_STARTED:
+            threading.Thread(target=_queue_worker, daemon=True).start()
+            WORKER_STARTED = True
+
+
+def run_monitor_async(chat_id: str, cmd: str, target: str, confirm_msg: str, thread_id=None) -> None:
+    _ensure_worker()
+    key = (cmd, target)
+    with QUEUE_LOCK:
+        if ACTIVE_JOB == key:
+            send_msg(chat_id, t("job_dup_running"), main_keyboard(), thread_id)
+            return
+        if key in QUEUED_JOBS:
+            pos = QUEUED_JOBS.index(key) + 1
+            send_msg(chat_id, t("job_dup_queued", pos=pos), main_keyboard(), thread_id)
+            return
+        busy = ACTIVE_JOB is not None or bool(QUEUED_JOBS)
+        QUEUED_JOBS.append(key)
+        pos = len(QUEUED_JOBS)
+    JOB_QUEUE.put((chat_id, cmd, target, thread_id))
+    send_msg(chat_id, t("job_queued", pos=pos) if busy else confirm_msg, main_keyboard(), thread_id)
 
 
 def trigger_pdf(chat_id: str, raw_target: str, thread_id=None) -> None:
@@ -651,7 +1021,7 @@ def trigger_pdf(chat_id: str, raw_target: str, thread_id=None) -> None:
         force_refresh = True
         clean = clean[8:].strip()
     if not clean:
-        send_msg(chat_id, "❌ Please provide a permit number or URL.", MAIN_KEYBOARD, thread_id)
+        send_msg(chat_id, t("pdf_missing"), main_keyboard(), thread_id)
         return
 
     state = load_json("state.json", {})
@@ -684,7 +1054,7 @@ def trigger_pdf(chat_id: str, raw_target: str, thread_id=None) -> None:
         except Exception as e:
             print(f"[bot] cached sendDocument error: {e}", flush=True)
 
-    run_monitor_async(chat_id, "pdf", clean, f"📄 Fetching PDF for <code>{esc(display_target)}</code>...", thread_id)
+    run_monitor_async(chat_id, "pdf", clean, t("pdf_start", target=esc(display_target)), thread_id)
 
 
 # -------------------- Handlers --------------------
@@ -708,74 +1078,69 @@ def handle_message(msg: dict) -> None:
     if not is_authorized(chat_id):
         return
 
-    if text in {"/cancel", "❌ Cancel"}:
-        clear_wizard()
-        send_msg(chat_id, "Cancelled.", MAIN_KEYBOARD, thread_id)
+    if text in {"/cancel", "❌ Cancel", "❌ Batal"}:
+        clear_wizard(chat_id, sender_id)
+        send_msg(chat_id, t("cancelled"), main_keyboard(), thread_id)
         return
 
-    if "🔍 Reply with the Nomor Formulir" in reply_text:
-        run_monitor_async(chat_id, "watch", raw_text, f"🔍 Searching for <code>{esc(raw_text)}</code> across your accounts...", thread_id)
+    if reply_text.startswith("🔍 "):
+        run_monitor_async(chat_id, "watch", raw_text, t("watch_start", target=esc(raw_text)), thread_id)
         return
-    if "📄 Reply with the Nomor Formulir" in reply_text:
+    if reply_text.startswith("📄 "):
         trigger_pdf(chat_id, raw_text, thread_id)
         return
-    if "🔎 Reply with a keyword" in reply_text:
+    if reply_text.startswith("🔎 "):
         search_permits(chat_id, raw_text, thread_id)
         return
 
     if text in {"/start", "/help", "🏠 Menu"}:
-        clear_wizard()
-        send_msg(
-            chat_id,
-            "⚡ <b>PLN Inspekta Permit Monitor</b>\n\n"
-            "• <b>📋 Status</b> — Active permits, bottlenecks & approved PDFs\n"
-            "• <b>👥 Users</b> — Per-user status, individual checks & account management\n"
-            "• <b>🔄 Check Now</b> — Run live check across all accounts\n"
-            "• <b>🔍 Watch Permit</b> — Track a specific Nomor Formulir or URL\n"
-            "• <b>/find &lt;keyword&gt;</b> — Search by job title, location, user, or form no.\n"
-            "• <b>/pdf &lt;no. form&gt;</b> — Instant PDF export (add <code>refresh</code> to re-fetch)",
-            MAIN_KEYBOARD,
-            thread_id,
-        )
+        clear_wizard(chat_id, sender_id)
+        send_msg(chat_id, t("help_text"), main_keyboard(), thread_id)
         return
     if text in {"📋 Status", "/status"}:
         show_status(chat_id, None, thread_id)
         return
-    if text in {"👥 Users", "/users"}:
+    if text in {"✅ Approved", "✅ Disetujui", "/approved"}:
+        show_approved(chat_id, None, thread_id)
+        return
+    if text in {"⚙️ Settings", "⚙️ Pengaturan", "/settings"}:
+        show_settings_menu(chat_id, None, thread_id)
+        return
+    if text in {"👥 Users", "👥 Pengguna", "/users"}:
         show_users_menu(chat_id, None, thread_id)
         return
-    if text in {"🔄 Check Now", "/check"}:
-        run_monitor_async(chat_id, "check", "", "🔄 Triggered live check across all accounts...", thread_id)
+    if text in {"/license", "/licenses"}:
+        show_licenses_menu(chat_id, None, thread_id)
         return
-    if text in {"🔍 Watch Permit", "/watch"}:
-        send_msg(
-            chat_id,
-            "🔍 Reply with the <b>Nomor Formulir</b> (e.g. <code>0013/25002540/XII/2026</code>) or full Inspekta permit URL:",
-            {"force_reply": True, "selective": True},
-            thread_id,
-        )
+    if text == "/lang":
+        send_msg(chat_id, t("lang_usage"), main_keyboard(), thread_id)
+        return
+    if text.startswith("/lang "):
+        arg = text[6:].strip().lower()
+        if arg not in TEXTS:
+            send_msg(chat_id, t("lang_usage"), main_keyboard(), thread_id)
+            return
+        set_lang(arg)
+        send_msg(chat_id, t("lang_updated"), main_keyboard(), thread_id)
+        return
+    if text in {"🔄 Check Now", "🔄 Cek Sekarang", "/check"}:
+        run_monitor_async(chat_id, "check", "", t("check_start"), thread_id)
+        return
+    if text == "/watch":
+        send_msg(chat_id, t("watch_prompt"), {"force_reply": True, "selective": True}, thread_id)
         return
     if text.startswith("/watch "):
-        run_monitor_async(chat_id, "watch", text[7:].strip(), f"🔍 Searching for <code>{esc(text[7:].strip())}</code> across your accounts...", thread_id)
+        target = text[7:].strip()
+        run_monitor_async(chat_id, "watch", target, t("watch_start", target=esc(target)), thread_id)
         return
     if text == "/find":
-        send_msg(
-            chat_id,
-            "🔎 Reply with a keyword (e.g. <code>Kapasitor</code>, <code>Nganjuk</code>, <code>Yazid</code>, or form number):",
-            {"force_reply": True, "selective": True},
-            thread_id,
-        )
+        send_msg(chat_id, t("find_prompt"), {"force_reply": True, "selective": True}, thread_id)
         return
     if text.startswith("/find "):
         search_permits(chat_id, text[6:].strip(), thread_id)
         return
     if text == "/pdf":
-        send_msg(
-            chat_id,
-            "📄 Reply with the <b>Nomor Formulir</b> (e.g. <code>0048/25002530/XII/2026</code>) or full Inspekta permit URL to download its PDF:",
-            {"force_reply": True, "selective": True},
-            thread_id,
-        )
+        send_msg(chat_id, t("pdf_prompt"), {"force_reply": True, "selective": True}, thread_id)
         return
     if text.startswith("/pdf "):
         trigger_pdf(chat_id, text[5:].strip(), thread_id)
@@ -783,38 +1148,91 @@ def handle_message(msg: dict) -> None:
 
     if text not in MENU_COMMANDS:
         cfg = load_json("config.json", {})
-        wiz = cfg.get("pending_wizard")
-        if wiz and wiz.get("expires", 0) > time.time() * 1000 and (not wiz.get("userId") or wiz["userId"] == sender_id):
+        wiz = (cfg.get("pending_wizards") or {}).get(wizard_key(chat_id, sender_id))
+        if wiz and wiz.get("expires", 0) > time.time() * 1000:
+            wtype = wiz.get("type", "account")
             step = wiz.get("step")
+            if wtype == "lic_add":
+                if step == 1:
+                    label = re.sub(r"[^\w\s.-]", "", raw_text).strip()
+                    if not label:
+                        send_msg(chat_id, t("lic_bad_name"), {"force_reply": True, "selective": True}, thread_id)
+                        return
+                    set_wizard(chat_id, sender_id, {"type": "lic_add", "step": 2, "label": label, "expires": int(time.time() * 1000) + 600_000})
+                    send_msg(chat_id, t("lic_step2", label=esc(label)), {"force_reply": True, "selective": True}, thread_id)
+                    return
+                if step == 2:
+                    lname = raw_text.strip()
+                    if not lname:
+                        send_msg(chat_id, t("lic_bad_type"), {"force_reply": True, "selective": True}, thread_id)
+                        return
+                    set_wizard(chat_id, sender_id, {"type": "lic_add", "step": 3, "label": wiz["label"], "license_name": lname, "expires": int(time.time() * 1000) + 600_000})
+                    send_msg(chat_id, t("lic_step3", label=esc(wiz["label"]), lic=esc(lname)), {"force_reply": True, "selective": True}, thread_id)
+                    return
+                if step == 3:
+                    if not _parse_iso_date(raw_text):
+                        send_msg(chat_id, t("lic_bad_date"), {"force_reply": True, "selective": True}, thread_id)
+                        return
+                    exp = raw_text.strip()
+                    with CONFIG_LOCK:
+                        cfg = load_json("config.json", {})
+                        lics = cfg.get("licenses") or []
+                        lics.append({"id": secrets.token_hex(3), "label": wiz["label"], "license_name": wiz["license_name"], "expires": exp, "notified": []})
+                        cfg["licenses"] = lics
+                        wizards = cfg.get("pending_wizards") or {}
+                        wizards.pop(wizard_key(chat_id, sender_id), None)
+                        cfg["pending_wizards"] = wizards
+                        save_json("config.json", cfg)
+                    send_msg(chat_id, t("lic_saved", lic=esc(wiz["license_name"]), label=esc(wiz["label"]), exp=esc(exp)), main_keyboard(), thread_id)
+                    show_licenses_menu(chat_id, None, thread_id)
+                    return
+            if wtype == "lic_edit":
+                if not _parse_iso_date(raw_text):
+                    send_msg(chat_id, t("lic_bad_date"), {"force_reply": True, "selective": True}, thread_id)
+                    return
+                exp = raw_text.strip()
+                target_lic = None
+                with CONFIG_LOCK:
+                    cfg = load_json("config.json", {})
+                    for lic in (cfg.get("licenses") or []):
+                        if lic.get("id") == wiz.get("lic_id"):
+                            lic["expires"] = exp
+                            lic["notified"] = []
+                            target_lic = dict(lic)
+                            break
+                    wizards = cfg.get("pending_wizards") or {}
+                    wizards.pop(wizard_key(chat_id, sender_id), None)
+                    cfg["pending_wizards"] = wizards
+                    save_json("config.json", cfg)
+                if target_lic:
+                    send_msg(chat_id, t("lic_updated", label=esc(target_lic["label"]), lic=esc(target_lic["license_name"]), exp=esc(exp)), main_keyboard(), thread_id)
+                else:
+                    send_msg(chat_id, t("lic_not_found"), main_keyboard(), thread_id)
+                show_licenses_menu(chat_id, None, thread_id)
+                return
             if step == 1:
                 label = re.sub(r"[^\w\s.-]", "", raw_text).strip()
                 if not label:
-                    send_msg(chat_id, "❌ Invalid label. Reply with a display name (e.g. <code>Budi</code>) or /cancel:", {"force_reply": True, "selective": True}, thread_id)
+                    send_msg(chat_id, t("wiz_bad_label"), {"force_reply": True, "selective": True}, thread_id)
                     return
-                with CONFIG_LOCK:
-                    cfg = load_json("config.json", {})
-                    cfg["pending_wizard"] = {"step": 2, "userId": sender_id, "label": label, "expires": int(time.time() * 1000) + 600_000}
-                    save_json("config.json", cfg)
-                send_msg(chat_id, f"➕ <b>Step 2/3 — Username</b>\nLabel: <b>{esc(label)}</b>\n\nReply with the <b>Inspekta Username</b> (e.g. <code>JBM_233</code>) or /cancel:", {"force_reply": True, "selective": True}, thread_id)
+                set_wizard(chat_id, sender_id, {"step": 2, "userId": sender_id, "label": label, "expires": int(time.time() * 1000) + 600_000})
+                send_msg(chat_id, t("wiz_step2", label=esc(label)), {"force_reply": True, "selective": True}, thread_id)
                 return
             if step == 2:
                 username = raw_text.strip()
                 if not username:
-                    send_msg(chat_id, "❌ Invalid username. Reply with the Inspekta username or /cancel:", {"force_reply": True, "selective": True}, thread_id)
+                    send_msg(chat_id, t("wiz_bad_user"), {"force_reply": True, "selective": True}, thread_id)
                     return
-                with CONFIG_LOCK:
-                    cfg = load_json("config.json", {})
-                    cfg["pending_wizard"] = {"step": 3, "userId": sender_id, "label": wiz["label"], "user": username, "expires": int(time.time() * 1000) + 600_000}
-                    save_json("config.json", cfg)
-                send_msg(chat_id, f"➕ <b>Step 3/3 — Password</b>\nAccount: <b>{esc(wiz['label'])}</b> (<code>{esc(username)}</code>)\n\nReply with the <b>Inspekta Password</b> (will be deleted immediately):", {"force_reply": True, "selective": True}, thread_id)
+                set_wizard(chat_id, sender_id, {"step": 3, "userId": sender_id, "label": wiz["label"], "user": username, "expires": int(time.time() * 1000) + 600_000})
+                send_msg(chat_id, t("wiz_step3", label=esc(wiz["label"]), user=esc(username)), {"force_reply": True, "selective": True}, thread_id)
                 return
             if step == 3:
                 delete_msg(chat_id, int(msg["message_id"]))
-                save_new_account(chat_id, {"label": wiz["label"], "user": wiz["user"], "pass": raw_text}, thread_id)
+                save_new_account(chat_id, sender_id, {"label": wiz["label"], "user": wiz["user"], "pass": raw_text}, thread_id)
                 return
 
     if is_private:
-        send_msg(chat_id, "Use the menu buttons below:", MAIN_KEYBOARD, thread_id)
+        send_msg(chat_id, t("use_menu"), main_keyboard(), thread_id)
 
 
 def handle_callback(cb: dict) -> None:
@@ -826,12 +1244,68 @@ def handle_callback(cb: dict) -> None:
     data = str(cb.get("data") or "")
 
     if not is_authorized(chat_id):
-        answer_cb(cb["id"], "Unauthorized")
+        answer_cb(cb["id"], t("unauthorized"))
         return
-    answer_cb(cb["id"], "⏳ Loading...")
+    answer_cb(cb["id"], t("loading"))
 
-    if data == "users:menu":
-        clear_wizard()
+    if data == "settings:menu":
+        clear_wizard(chat_id, sender_id)
+        show_settings_menu(chat_id, message_id, thread_id)
+    elif data == "settings:help":
+        send_msg(chat_id, t("help_text"), main_keyboard(), thread_id)
+    elif data == "lang:toggle":
+        new_lang = set_lang("id" if get_lang() == "en" else "en")
+        show_settings_menu(chat_id, message_id, thread_id)
+        send_msg(chat_id, t("lang_updated"), main_keyboard(), thread_id)
+    elif data == "lic:menu":
+        clear_wizard(chat_id, sender_id)
+        show_licenses_menu(chat_id, message_id, thread_id)
+    elif data == "lic:add":
+        show_license_user_picker(chat_id, message_id)
+    elif data == "lic:pick_other":
+        set_wizard(chat_id, sender_id, {"type": "lic_add", "step": 1, "expires": int(time.time() * 1000) + 600_000})
+        send_msg(chat_id, t("lic_step1"), {"force_reply": True, "selective": True}, thread_id)
+    elif data.startswith("lic:pick:"):
+        lbl = urllib.parse.unquote(data[len("lic:pick:"):])
+        set_wizard(chat_id, sender_id, {"type": "lic_add", "step": 2, "label": lbl, "expires": int(time.time() * 1000) + 600_000})
+        send_msg(chat_id, t("lic_step2", label=esc(lbl)), {"force_reply": True, "selective": True}, thread_id)
+    elif data.startswith("lic:edit:"):
+        lid = data[len("lic:edit:"):]
+        lic = next((x for x in (load_json("config.json", {}).get("licenses") or []) if x.get("id") == lid), None)
+        if not lic:
+            send_msg(chat_id, t("lic_not_found"), main_keyboard(), thread_id)
+            return
+        set_wizard(chat_id, sender_id, {"type": "lic_edit", "step": 1, "lic_id": lid, "expires": int(time.time() * 1000) + 600_000})
+        send_msg(chat_id, t("lic_edit_prompt", label=esc(lic["label"]), lic=esc(lic["license_name"]), exp=esc(lic["expires"])), {"force_reply": True, "selective": True}, thread_id)
+    elif data.startswith("lic:del_confirm:"):
+        lid = data[len("lic:del_confirm:"):]
+        lic = next((x for x in (load_json("config.json", {}).get("licenses") or []) if x.get("id") == lid), None)
+        if not lic:
+            show_licenses_menu(chat_id, message_id, thread_id)
+            return
+        edit_msg(
+            chat_id, message_id,
+            t("lic_del_confirm", lic=esc(lic["license_name"]), label=esc(lic["label"])),
+            {"inline_keyboard": [[{"text": t("lic_del_yes"), "callback_data": f"lic:del_exec:{lid}"}, {"text": t("btn_cancel"), "callback_data": "lic:menu"}]]},
+        )
+    elif data.startswith("lic:del_exec:"):
+        lid = data[len("lic:del_exec:"):]
+        removed = None
+        with CONFIG_LOCK:
+            cfg = load_json("config.json", {})
+            kept = []
+            for lic in (cfg.get("licenses") or []):
+                if lic.get("id") == lid:
+                    removed = lic
+                else:
+                    kept.append(lic)
+            cfg["licenses"] = kept
+            save_json("config.json", cfg)
+        if removed:
+            send_msg(chat_id, t("lic_removed", lic=esc(removed["license_name"]), label=esc(removed["label"])), main_keyboard(), thread_id)
+        show_licenses_menu(chat_id, message_id, thread_id)
+    elif data == "users:menu":
+        clear_wizard(chat_id, sender_id)
         show_users_menu(chat_id, message_id, thread_id)
     elif data == "status:all":
         show_status(chat_id, None, thread_id)
@@ -845,25 +1319,22 @@ def handle_callback(cb: dict) -> None:
         show_status(chat_id, urllib.parse.unquote(data[len("user:status:"):]), thread_id)
     elif data.startswith("user:check:"):
         lbl = urllib.parse.unquote(data[len("user:check:"):])
-        run_monitor_async(chat_id, "check_user", lbl, f"🔄 Triggered live check for <b>{esc(lbl)}</b>...", thread_id)
+        run_monitor_async(chat_id, "check_user", lbl, t("check_user_start", label=esc(lbl)), thread_id)
     elif data == "user:add":
-        with CONFIG_LOCK:
-            cfg = load_json("config.json", {})
-            cfg["pending_wizard"] = {"step": 1, "userId": sender_id, "expires": int(time.time() * 1000) + 600_000}
-            save_json("config.json", cfg)
-        send_msg(chat_id, "➕ <b>Step 1/3 — Display Label</b>\nReply with the <b>User Display Label</b> (e.g. <code>Budi</code>) or /cancel:", {"force_reply": True, "selective": True}, thread_id)
+        set_wizard(chat_id, sender_id, {"step": 1, "userId": sender_id, "expires": int(time.time() * 1000) + 600_000})
+        send_msg(chat_id, t("wiz_step1"), {"force_reply": True, "selective": True}, thread_id)
     elif data == "user:remove_menu":
         show_remove_user_menu(chat_id, message_id)
     elif data.startswith("user:del_confirm:"):
         lbl = urllib.parse.unquote(data[len("user:del_confirm:"):])
         edit_msg(
             chat_id, message_id,
-            f"⚠️ Remove user <b>{esc(lbl)}</b> from Inspekta monitoring?",
-            {"inline_keyboard": [[{"text": f"✅ Yes, Remove {lbl}", "callback_data": f"user:del_exec:{urllib.parse.quote(lbl, safe='')}"}, {"text": "Cancel", "callback_data": "users:menu"}]]},
+            t("users_del_confirm", label=esc(lbl)),
+            {"inline_keyboard": [[{"text": t("users_del_yes", label=lbl), "callback_data": f"user:del_exec:{urllib.parse.quote(lbl, safe='')}"}, {"text": t("btn_cancel"), "callback_data": "users:menu"}]]},
         )
     elif data.startswith("user:del_exec:"):
         lbl = urllib.parse.unquote(data[len("user:del_exec:"):])
-        remove_account(chat_id, lbl, thread_id)
+        remove_account(chat_id, sender_id, lbl, thread_id)
         show_users_menu(chat_id, message_id, thread_id)
 
 
@@ -874,6 +1345,10 @@ def self_test() -> None:
     assert make_progress_bar(6, 7) == "▰▰▰▰▰▰▱"
     assert is_pengawas_k3({"role": "Pengawas K3"}) and not is_pengawas_k3({"role": "Supervisor K3L"})
     assert [x["role"] for x in order_k3_last([{"role": "Pengawas K3"}, {"role": "Direksi"}])] == ["Direksi", "Pengawas K3"]
+    assert set(TEXTS["en"].keys()) == set(TEXTS["id"].keys())
+    assert wizard_key("-100", "42") != wizard_key("-100", "99")
+    assert all(b["text"] in MENU_COMMANDS for row in main_keyboard()["keyboard"] for b in row)
+    assert _parse_iso_date("2027-06-30") is not None and _parse_iso_date("30-06-2027") is None
     print("SELF_TEST_OK")
 
 

@@ -104,6 +104,108 @@ def save_json(path: str, data) -> None:
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
 
+TEXTS = {
+    "en": {
+        "new_header": "🆕 <b>New Working Permit Submitted</b>",
+        "level_header": "☑️ <b>Permit Level Approved (+{cnt})</b>",
+        "complete_header": "🎉 <b>Working Permit Completely Approved</b>",
+        "rejected_header": "⚠️ <b>Working Permit Rejected / Revision Needed</b>",
+        "lbl_form": "Form No.:",
+        "lbl_job": "Work:",
+        "lbl_loc": "Location:",
+        "lbl_company": "Company:",
+        "lbl_unit": "Unit:",
+        "lbl_status": "Status:",
+        "lbl_schedule": "Schedule:",
+        "lbl_to": "to",
+        "lbl_owner": "Account / Supervisor:",
+        "lbl_approval_status": "Approval Status:",
+        "lbl_newly_approved": "Newly Approved:",
+        "lbl_approval_progress": "Approval Progress ({done}/{total}):",
+        "lbl_final_signoff": "Final Approval Sign-Off:",
+        "lbl_rejection_detail": "Rejection Details:",
+        "lbl_open_detail": "Open Detail",
+        "lbl_open_permit_detail": "Open Permit Detail",
+        "lbl_pending": "Pending",
+        "lbl_no_stages": "<i>No approval stages listed</i>",
+        "lbl_valid": "Valid:",
+        "lbl_expires": "Expires:",
+        "exp_48h_header": "⏳ <b>Expiring in ~2 Days (H-2)</b>",
+        "exp_24h_header": "⚠️ <b>Expiring Tomorrow (H-1)</b>",
+        "exp_action": "👉 Extend the permit if work continues, or complete <b>Pengawas K3</b> close-out once finished.",
+        "overdue_header": "🚨 <b>Overdue Close-Out — Pengawas K3 Needed</b>",
+        "overdue_note": "<i>(status still <code>In Progress</code>)</i>",
+        "overdue_action": "👉 Please complete close-out approval by <b>Pengawas K3</b>.",
+        "pdf_not_found": "❌ Could not find permit <code>{target}</code> to export PDF.\nTry sending the exact form number or full permit URL.",
+        "pdf_not_ready": "⚠️ PDF is not available yet for <code>{target}</code>.\nCurrent status: <code>{status}</code> (PDF export becomes available once status reaches In Progress / Approved).",
+        "pdf_failed": "⚠️ <b>Failed to fetch PDF</b> for <code>{target}</code>.\nInspekta portal timed out or did not respond. Please try again shortly.",
+        "pdf_redownload": "📥 Re-download PDF",
+        "scan_warn": "⚠️ <b>Inspekta Login/Scan Warning ({label})</b>\n<code>{err}</code>",
+        "user_not_found": "❌ User <code>{target}</code> not found in configured accounts.",
+        "lic_alert_m6": "🟡 <b>K3 License Expiring in ≤6 Months (M-6)</b>\n<b>{label}</b> — {lic}\n📅 Expires: <code>{exp}</code> ({days} days left)\n👉 Start renewal preparation soon.",
+        "lic_alert_m4": "🟠 <b>K3 License Expiring in ≤4 Months (M-4)</b>\n<b>{label}</b> — {lic}\n📅 Expires: <code>{exp}</code> ({days} days left)\n👉 Please submit renewal paperwork.",
+        "lic_alert_m3": "🔴 <b>K3 License Expiring in ≤3 Months (M-3)</b>\n<b>{label}</b> — {lic}\n📅 Expires: <code>{exp}</code> ({days} days left)\n👉 Urgent: follow up renewal immediately.",
+        "lic_alert_expired": "🚨 <b>K3 License EXPIRED</b>\n<b>{label}</b> — {lic}\n📅 Expired: <code>{exp}</code> ({days} days ago)\n👉 Do not assign as active Pengawas K3 until renewed.",
+    },
+    "id": {
+        "new_header": "🆕 <b>Working Permit Baru Diajukan</b>",
+        "level_header": "☑️ <b>Persetujuan Naik Level (+{cnt})</b>",
+        "complete_header": "🎉 <b>Working Permit Disetujui Sepenuhnya</b>",
+        "rejected_header": "⚠️ <b>Working Permit Ditolak / Perlu Revisi</b>",
+        "lbl_form": "No. Form:",
+        "lbl_job": "Pekerjaan:",
+        "lbl_loc": "Lokasi Kerja:",
+        "lbl_company": "Perusahaan:",
+        "lbl_unit": "Unit:",
+        "lbl_status": "Status:",
+        "lbl_schedule": "Jadwal:",
+        "lbl_to": "s/d",
+        "lbl_owner": "Akun / Pengawas:",
+        "lbl_approval_status": "Status Approval:",
+        "lbl_newly_approved": "Baru Disetujui:",
+        "lbl_approval_progress": "Progress Approval ({done}/{total}):",
+        "lbl_final_signoff": "Persetujuan Akhir:",
+        "lbl_rejection_detail": "Detail Penolakan:",
+        "lbl_open_detail": "Buka Detail",
+        "lbl_open_permit_detail": "Buka Detail Permit",
+        "lbl_pending": "Menunggu",
+        "lbl_no_stages": "<i>Belum ada tahap approval</i>",
+        "lbl_valid": "Berlaku:",
+        "lbl_expires": "Berakhir:",
+        "exp_48h_header": "⏳ <b>Akan Berakhir ~2 Hari Lagi (H-2)</b>",
+        "exp_24h_header": "⚠️ <b>Berakhir Besok (H-1)</b>",
+        "exp_action": "👉 Perpanjang izin jika pekerjaan berlanjut, atau lakukan close-out <b>Pengawas K3</b> setelah selesai.",
+        "overdue_header": "🚨 <b>Lewat Jatuh Tempo — Perlu Close-Out Pengawas K3</b>",
+        "overdue_note": "<i>(status masih <code>In Progress</code>)</i>",
+        "overdue_action": "👉 Segera selesaikan approval penutupan oleh <b>Pengawas K3</b>.",
+        "pdf_not_found": "❌ Izin <code>{target}</code> tidak ditemukan untuk ekspor PDF.\nCoba kirim nomor formulir lengkap atau URL izin.",
+        "pdf_not_ready": "⚠️ PDF belum tersedia untuk <code>{target}</code>.\nStatus saat ini: <code>{status}</code> (PDF tersedia setelah status In Progress / Approved).",
+        "pdf_failed": "⚠️ <b>Gagal mengambil PDF</b> untuk <code>{target}</code>.\nPortal Inspekta timeout atau tidak merespons. Silakan coba beberapa saat lagi.",
+        "pdf_redownload": "📥 Unduh Ulang PDF",
+        "scan_warn": "⚠️ <b>Peringatan Login/Scan Inspekta ({label})</b>\n<code>{err}</code>",
+        "user_not_found": "❌ Pengguna <code>{target}</code> tidak ditemukan di daftar akun.",
+        "lic_alert_m6": "🟡 <b>Lisensi K3 Berakhir ≤6 Bulan (M-6)</b>\n<b>{label}</b> — {lic}\n📅 Berakhir: <code>{exp}</code> ({days} hari lagi)\n👉 Mulai siapkan perpanjangan lisensi.",
+        "lic_alert_m4": "🟠 <b>Lisensi K3 Berakhir ≤4 Bulan (M-4)</b>\n<b>{label}</b> — {lic}\n📅 Berakhir: <code>{exp}</code> ({days} hari lagi)\n👉 Segera ajukan proses perpanjangan.",
+        "lic_alert_m3": "🔴 <b>Lisensi K3 Berakhir ≤3 Bulan (M-3)</b>\n<b>{label}</b> — {lic}\n📅 Berakhir: <code>{exp}</code> ({days} hari lagi)\n👉 Mendesak: segera tindak lanjuti perpanjangan.",
+        "lic_alert_expired": "🚨 <b>Lisensi K3 KEDALUWARSA</b>\n<b>{label}</b> — {lic}\n📅 Berakhir: <code>{exp}</code> ({days} hari lalu)\n👉 Jangan ditugaskan sebagai Pengawas K3 aktif sebelum diperpanjang.",
+    },
+}
+
+
+def get_lang() -> str:
+    try:
+        lang = str(load_json(CONFIG_FILE, {}).get("lang") or "en").lower()
+        return lang if lang in TEXTS else "en"
+    except Exception:
+        return "en"
+
+
+def t(key: str, **kwargs) -> str:
+    table = TEXTS[get_lang()]
+    s = table.get(key) or TEXTS["en"][key]
+    return s.format(**kwargs) if kwargs else s
+
+
 def send_telegram(message: str, reply_markup: dict | None = None) -> None:
     import time
     url = f'https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage'
@@ -249,6 +351,43 @@ def update_pending_tracker(existing: dict | None, entry: dict) -> None:
         entry["pending_since"] = wib_now().strftime("%Y-%m-%d %H:%M:%S")
 
 
+def check_license_expiry_alerts(config: dict) -> bool:
+    lics = config.get("licenses") or []
+    if not lics:
+        return False
+    today = wib_now().date()
+    changed = False
+    for lic in lics:
+        exp = str(lic.get("expires") or "").strip()
+        try:
+            exp_date = datetime.strptime(exp, "%Y-%m-%d").date()
+        except ValueError:
+            continue
+        days_left = (exp_date - today).days
+        notified = set(lic.get("notified") or [])
+        lbl = esc(lic.get("label") or "-")
+        lname = esc(lic.get("license_name") or "-")
+        key = msg = None
+        if days_left <= 0 and "expired" not in notified:
+            key = "expired"
+            msg = t("lic_alert_expired", label=lbl, lic=lname, exp=esc(exp), days=abs(days_left))
+        elif 0 < days_left <= 90 and "m3" not in notified:
+            key = "m3"
+            msg = t("lic_alert_m3", label=lbl, lic=lname, exp=esc(exp), days=days_left)
+        elif 90 < days_left <= 120 and "m4" not in notified:
+            key = "m4"
+            msg = t("lic_alert_m4", label=lbl, lic=lname, exp=esc(exp), days=days_left)
+        elif 120 < days_left <= 180 and "m6" not in notified:
+            key = "m6"
+            msg = t("lic_alert_m6", label=lbl, lic=lname, exp=esc(exp), days=days_left)
+        if key and msg:
+            send_telegram(msg)
+            notified.add(key)
+            lic["notified"] = sorted(notified)
+            changed = True
+    return changed
+
+
 def check_expiry_and_closeout_alerts(entry: dict) -> bool:
     if str(entry.get("status") or "").strip().lower() != "in progress":
         return False
@@ -269,34 +408,34 @@ def check_expiry_and_closeout_alerts(entry: dict) -> bool:
 
     if 24 < hours_left <= 48 and "48h" not in notified:
         send_telegram(
-            f"⏳ <b>Expiring in ~2 Days (H-2)</b>\n"
+            f"{t('exp_48h_header')}\n"
             f"<code>{form_no}</code> · <b>{owner}</b>\n"
             f"<b>{job}</b>\n{format_lokasi_compact(entry)}\n"
-            f"⏰ <b>Berakhir:</b> <code>{end_label} WIB</code>\n"
-            f"👉 Perpanjang izin jika pekerjaan berlanjut, atau lakukan close-out <b>Pengawas K3</b> setelah selesai.\n"
-            f"🔗 <a href=\"{url}\">Buka Detail</a>"
+            f"⏰ <b>{t('lbl_expires')}</b> <code>{end_label} WIB</code>\n"
+            f"{t('exp_action')}\n"
+            f"🔗 <a href=\"{url}\">{t('lbl_open_detail')}</a>"
         )
         notified.add("48h")
         changed = True
     elif 0 < hours_left <= 24 and "24h" not in notified:
         send_telegram(
-            f"⚠️ <b>Expiring Tomorrow (H-1)</b>\n"
+            f"{t('exp_24h_header')}\n"
             f"<code>{form_no}</code> · <b>{owner}</b>\n"
             f"<b>{job}</b>\n{format_lokasi_compact(entry)}\n"
-            f"⏰ <b>Berakhir:</b> <code>{end_label} WIB</code>\n"
-            f"👉 Perpanjang izin jika pekerjaan berlanjut, atau lakukan close-out <b>Pengawas K3</b> setelah selesai.\n"
-            f"🔗 <a href=\"{url}\">Buka Detail</a>"
+            f"⏰ <b>{t('lbl_expires')}</b> <code>{end_label} WIB</code>\n"
+            f"{t('exp_action')}\n"
+            f"🔗 <a href=\"{url}\">{t('lbl_open_detail')}</a>"
         )
         notified.add("24h")
         changed = True
     elif hours_left <= 0 and "overdue" not in notified:
         send_telegram(
-            f"🚨 <b>Overdue Close-Out — Pengawas K3 Needed</b>\n"
+            f"{t('overdue_header')}\n"
             f"<code>{form_no}</code> · <b>{owner}</b>\n"
             f"<b>{job}</b>\n{format_lokasi_compact(entry)}\n"
-            f"⏰ <b>Berakhir:</b> <code>{end_label} WIB</code> <i>(status masih <code>In Progress</code>)</i>\n"
-            f"👉 Segera selesaikan approval penutupan oleh <b>Pengawas K3</b>.\n"
-            f"🔗 <a href=\"{url}\">Buka Detail</a>"
+            f"⏰ <b>{t('lbl_expires')}</b> <code>{end_label} WIB</code> {t('overdue_note')}\n"
+            f"{t('overdue_action')}\n"
+            f"🔗 <a href=\"{url}\">{t('lbl_open_detail')}</a>"
         )
         notified.add("overdue")
         changed = True
@@ -422,7 +561,7 @@ def build_pdf_caption(entry: dict) -> str:
     s_dt = parse_wib_dt(entry.get("tgl_mulai", ""))
     e_dt = parse_wib_dt(entry.get("tgl_selesai", ""))
     if s_dt and e_dt:
-        period = f"\n📅 Berlaku: <code>{s_dt.strftime('%d %b %Y')} – {e_dt.strftime('%d %b %Y')}</code>"
+        period = f"\n📅 {t('lbl_valid')} <code>{s_dt.strftime('%d %b %Y')} – {e_dt.strftime('%d %b %Y')}</code>"
     else:
         period = ""
     return (
@@ -521,21 +660,21 @@ def format_checklist(approvals: list[dict]) -> str:
         elif item['state'] == 'rejected':
             lines.append(f'❌ {role} — <i>{raw}</i>')
         else:
-            lines.append(f'⏳ {role} — <i>Pending</i>')
-    return '\n'.join(lines) if lines else '<i>No approval stages listed</i>'
+            lines.append(f"⏳ {role} — <i>{t('lbl_pending')}</i>")
+    return '\n'.join(lines) if lines else t('lbl_no_stages')
 
 def format_owner_line(detail: dict) -> str:
     acc_label = str(detail.get("account_label") or "").strip()
     pengawas = str(detail.get("pengawas") or "").strip()
     if acc_label and pengawas and acc_label.lower() not in pengawas.lower():
-        return f"<b>Akun / Pengawas:</b> {esc(acc_label)} ({esc(pengawas)})\n"
+        return f"<b>{t('lbl_owner')}</b> {esc(acc_label)} ({esc(pengawas)})\n"
     owner = acc_label or pengawas
-    return f"<b>Akun / Pengawas:</b> {esc(owner)}\n" if owner else ""
+    return f"<b>{t('lbl_owner')}</b> {esc(owner)}\n" if owner else ""
 
 
 def format_lokasi_line(detail: dict) -> str:
     lok = str(detail.get("lokasi_kerja") or "").strip()
-    return f"<b>Lokasi Kerja:</b> {esc(lok)}\n" if lok and lok != "-" else ""
+    return f"<b>{t('lbl_loc')}</b> {esc(lok)}\n" if lok and lok != "-" else ""
 
 
 def format_lokasi_compact(entry: dict, indent: str = "") -> str:
@@ -543,22 +682,61 @@ def format_lokasi_compact(entry: dict, indent: str = "") -> str:
     return f"{indent}📍 {esc(lok)}\n" if lok and lok != "-" else ""
 
 
-def build_new_permit_msg(detail: dict, header: str='🆕 <b>New Working Permit Submitted</b>') -> str:
-    return f'''{header}\n<b>No. Form:</b> <code>{esc(detail['nomor_formulir'])}</code>\n<b>Pekerjaan:</b> {esc(detail['nama_pekerjaan'])}\n{format_lokasi_line(detail)}<b>Perusahaan:</b> {esc(detail['nama_perusahaan'])}\n<b>Unit:</b> {esc(detail['unit_pelaksana'])}\n<b>Status:</b> <code>{esc(detail['status'])}</code>\n<b>Jadwal:</b> {esc(detail['tgl_mulai'])} s/d {esc(detail['tgl_selesai'])}\n\n<b>Approval Status:</b>\n{format_checklist(detail['approvals'])}\n\n🔗 <a href="{esc(detail['url'])}">Buka Detail Permit</a>'''
+def build_new_permit_msg(detail: dict, header: str | None = None) -> str:
+    hdr = header if header is not None else t('new_header')
+    return (
+        f"{hdr}\n"
+        f"<b>{t('lbl_form')}</b> <code>{esc(detail['nomor_formulir'])}</code>\n"
+        f"<b>{t('lbl_job')}</b> {esc(detail['nama_pekerjaan'])}\n"
+        f"{format_lokasi_line(detail)}"
+        f"<b>{t('lbl_company')}</b> {esc(detail['nama_perusahaan'])}\n"
+        f"<b>{t('lbl_unit')}</b> {esc(detail['unit_pelaksana'])}\n"
+        f"<b>{t('lbl_status')}</b> <code>{esc(detail['status'])}</code>\n"
+        f"<b>{t('lbl_schedule')}</b> {esc(detail['tgl_mulai'])} {t('lbl_to')} {esc(detail['tgl_selesai'])}\n\n"
+        f"<b>{t('lbl_approval_status')}</b>\n{format_checklist(detail['approvals'])}\n\n"
+        f'🔗 <a href="{esc(detail["url"])}">{t("lbl_open_permit_detail")}</a>'
+    )
 
 def build_level_update_msg(detail: dict, newly_approved: list[dict]) -> str:
     approved_count = sum((1 for a in detail['approvals'] if a['state'] == 'approved'))
     total_count = len(detail['approvals'])
     new_lines = '\n'.join((f"• <b>{esc(a['role'])}</b> ({esc(a['pic'])}) — <code>{esc(a['raw_status'])}</code>" for a in newly_approved))
-    return f'''☑️ <b>Permit Level Approved (+{len(newly_approved)})</b>\n<b>No. Form:</b> <code>{esc(detail['nomor_formulir'])}</code>\n<b>Pekerjaan:</b> {esc(detail['nama_pekerjaan'])}\n{format_lokasi_line(detail)}<b>Unit:</b> {esc(detail['unit_pelaksana'])}\n\n<b>Baru Disetujui:</b>\n{new_lines}\n\n<b>Progress Approval ({approved_count}/{total_count}):</b>\n{format_checklist(detail['approvals'])}\n\n🔗 <a href="{esc(detail['url'])}">Buka Detail Permit</a>'''
+    return (
+        f"{t('level_header', cnt=len(newly_approved))}\n"
+        f"<b>{t('lbl_form')}</b> <code>{esc(detail['nomor_formulir'])}</code>\n"
+        f"<b>{t('lbl_job')}</b> {esc(detail['nama_pekerjaan'])}\n"
+        f"{format_lokasi_line(detail)}"
+        f"<b>{t('lbl_unit')}</b> {esc(detail['unit_pelaksana'])}\n\n"
+        f"<b>{t('lbl_newly_approved')}</b>\n{new_lines}\n\n"
+        f"<b>{t('lbl_approval_progress', done=approved_count, total=total_count)}</b>\n{format_checklist(detail['approvals'])}\n\n"
+        f'🔗 <a href="{esc(detail["url"])}">{t("lbl_open_permit_detail")}</a>'
+    )
 
 def build_complete_msg(detail: dict) -> str:
-    return f'''🎉 <b>Working Permit Completely Approved</b>\n<b>No. Form:</b> <code>{esc(detail['nomor_formulir'])}</code>\n<b>Pekerjaan:</b> {esc(detail['nama_pekerjaan'])}\n{format_lokasi_line(detail)}<b>Unit:</b> {esc(detail['unit_pelaksana'])}\n<b>Status:</b> <code>{esc(detail['status'])}</code>\n\n<b>Final Approval Sign-Off:</b>\n{format_checklist(detail['approvals'])}\n\n🔗 <a href="{esc(detail['url'])}">Buka Detail Permit</a>'''
+    return (
+        f"{t('complete_header')}\n"
+        f"<b>{t('lbl_form')}</b> <code>{esc(detail['nomor_formulir'])}</code>\n"
+        f"<b>{t('lbl_job')}</b> {esc(detail['nama_pekerjaan'])}\n"
+        f"{format_lokasi_line(detail)}"
+        f"<b>{t('lbl_unit')}</b> {esc(detail['unit_pelaksana'])}\n"
+        f"<b>{t('lbl_status')}</b> <code>{esc(detail['status'])}</code>\n\n"
+        f"<b>{t('lbl_final_signoff')}</b>\n{format_checklist(detail['approvals'])}\n\n"
+        f'🔗 <a href="{esc(detail["url"])}">{t("lbl_open_permit_detail")}</a>'
+    )
 
 def build_rejected_msg(detail: dict, rejected_items: list[dict]) -> str:
     rej_lines = '\n'.join((f"• <b>{esc(a['role'])}</b> ({esc(a['pic'])}) — <code>{esc(a['raw_status'])}</code>" for a in rejected_items))
-    reason_block = f'\n<b>Detail Penolakan:</b>\n{rej_lines}\n' if rej_lines else ''
-    return f'''⚠️ <b>Working Permit Rejected / Revision Needed</b>\n<b>No. Form:</b> <code>{esc(detail['nomor_formulir'])}</code>\n<b>Pekerjaan:</b> {esc(detail['nama_pekerjaan'])}\n{format_lokasi_line(detail)}<b>Status:</b> <code>{esc(detail['status'])}</code>\n{reason_block}\n<b>Approval Status:</b>\n{format_checklist(detail['approvals'])}\n\n🔗 <a href="{esc(detail['url'])}">Buka Detail Permit</a>'''
+    reason_block = f"\n<b>{t('lbl_rejection_detail')}</b>\n{rej_lines}\n" if rej_lines else ''
+    return (
+        f"{t('rejected_header')}\n"
+        f"<b>{t('lbl_form')}</b> <code>{esc(detail['nomor_formulir'])}</code>\n"
+        f"<b>{t('lbl_job')}</b> {esc(detail['nama_pekerjaan'])}\n"
+        f"{format_lokasi_line(detail)}"
+        f"<b>{t('lbl_status')}</b> <code>{esc(detail['status'])}</code>\n"
+        f"{reason_block}\n"
+        f"<b>{t('lbl_approval_status')}</b>\n{format_checklist(detail['approvals'])}\n\n"
+        f'🔗 <a href="{esc(detail["url"])}">{t("lbl_open_permit_detail")}</a>'
+    )
 
 def is_terminal_status(status: str) -> bool:
     s = (status or '').strip().lower()
@@ -989,10 +1167,7 @@ async def handle_pdf_command(browser, accounts: list[dict], config: dict, state:
     if not matched_pid:
         detail = await find_permit_across_accounts(browser, accounts, raw, config, state)
         if not detail:
-            send_telegram(
-                f'❌ Could not find permit <code>{esc(raw)}</code> to export PDF.\n'
-                f'Try sending the exact form number or full permit URL.'
-            )
+            send_telegram(t("pdf_not_found", target=esc(raw)))
             return False
         matched_pid = detail['id']
         existing = state.get(matched_pid, {})
@@ -1034,10 +1209,7 @@ async def handle_pdf_command(browser, accounts: list[dict], config: dict, state:
             pdf_bytes = await fetch_permit_pdf(context, matched_pid)
 
         if not pdf_bytes:
-            send_telegram(
-                f'⚠️ PDF is not available yet for <code>{esc(entry.get("nomor_formulir", matched_pid))}</code>.\n'
-                f'Current status: <code>{esc(entry.get("status", "Unknown"))}</code> (PDF export becomes available once status reaches In Progress / Approved).'
-            )
+            send_telegram(t("pdf_not_ready", target=esc(entry.get("nomor_formulir", matched_pid)), status=esc(entry.get("status", "Unknown"))))
             return state_changed
 
         cached_fid = send_telegram_document(
@@ -1051,10 +1223,7 @@ async def handle_pdf_command(browser, accounts: list[dict], config: dict, state:
         return state_changed
     except Exception as e:
         print(f"[pdf:{matched_pid}] Error: {e}", flush=True)
-        send_telegram(
-            f"⚠️ <b>Failed to fetch PDF</b> for <code>{esc(entry.get('nomor_formulir', matched_pid))}</code>.\n"
-            f"Inspekta portal timed out or did not respond. Please try again shortly."
-        )
+        send_telegram(t("pdf_failed", target=esc(entry.get("nomor_formulir", matched_pid))))
         return state_changed
     finally:
         try:
@@ -1211,7 +1380,7 @@ async def scan_account_worker(
                 if just_approved and notes:
                     pdf_bytes = await fetch_permit_pdf(context, pid)
                     redownload_kb = {
-                        "inline_keyboard": [[{"text": "📥 Re-download PDF", "callback_data": f"pdf:{pid}"}]]
+                        "inline_keyboard": [[{"text": t("pdf_redownload"), "callback_data": f"pdf:{pid}"}]]
                     }
                     for n_idx, n in enumerate(notes):
                         if n_idx == len(notes) - 1:
@@ -1228,7 +1397,7 @@ async def scan_account_worker(
                     local_notifications.extend(notes)
         except Exception as e:
             print(f"[{acc['label']}] Error scanning account: {e}", flush=True)
-            local_notifications.append(f"⚠️ <b>Inspekta Login/Scan Warning ({esc(acc['label'])})</b>\n<code>{esc(e)}</code>")
+            local_notifications.append(t("scan_warn", label=esc(acc["label"]), err=esc(e)))
         finally:
             try:
                 await context.close()
@@ -1246,7 +1415,7 @@ async def async_main() -> None:
         target_lbl = CMD_TARGET.strip().lower()
         filtered = [a for a in accounts if a["label"].lower() == target_lbl or a["user"].lower() == target_lbl]
         if not filtered:
-            send_telegram(f"❌ User <code>{esc(CMD_TARGET)}</code> not found in configured accounts.")
+            send_telegram(t("user_not_found", target=esc(CMD_TARGET)))
             return
         accounts = filtered
     lookback_days = int(config.get("lookback_days", 14))
@@ -1255,9 +1424,12 @@ async def async_main() -> None:
     state_changed = False
     notifications = []
     claimed_owners: dict[str, bool] = {}
+    if EVENT_NAME != "repository_dispatch" or CMD_NAME == "check":
+        if check_license_expiry_alerts(config):
+            save_json(CONFIG_FILE, config)
 
     async with async_playwright() as p:
-        engine = str((cfg if "cfg" in locals() else {}).get("browser_engine") or os.environ.get("BROWSER_ENGINE", "lightpanda")).strip().lower()
+        engine = str(config.get("browser_engine") or os.environ.get("BROWSER_ENGINE", "lightpanda")).strip().lower()
         cdp_url = os.environ.get("CDP_URL", "ws://127.0.0.1:9222").strip() if engine != "chromium" else ""
         try:
             if not cdp_url:

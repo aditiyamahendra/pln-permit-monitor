@@ -8,6 +8,9 @@ Automated PLN working-permit monitor with a Telegram bot interface, running loca
 - Supports **Lightpanda** (low RAM, 1 browser context at a time) or **Chromium** (parallel account/tab checks)
 - Telegram bot (`bot.py`) with interactive menus, instant cached PDF resends, and encrypted account management (`v1:` HMAC-SHA256 CTR)
 - Auto-purges expired archived permits (non-pinned) when `tgl_selesai <= now`
+- Global **English / Bahasa Indonesia** (`en` / `id`) UI and notification templates synced via `config.json`
+- **K3 license expiry reminders** (`M-6` / `M-4` / `M-3` / `Expired`) managed inside Telegram (not shown by Inspekta)
+- FIFO background worker queue + per-`(chat_id, user_id)` wizard state so concurrent group commands never collide
 - Shared `flock` lock (`/tmp/pln-permit-monitor.lock`) so scheduled runs and manual checks never collide
 
 ## Requirements
@@ -58,13 +61,21 @@ Re-run `./install.sh` anytime to switch between Lightpanda and Chromium, change 
 
 | Command | Description |
 | --- | --- |
+The bottom 2×2 menu provides **📋 Status**, **✅ Approved**, **🔄 Check Now**, and **⚙️ Settings** (which houses **Users**, **Licenses**, **Language toggle**, and **Help**).
+
+| Command | Description |
+| --- | --- |
 | `/start` / `/help` | Show main menu and available commands |
-| `/status` | Show tracked permits and current status |
+| `/status` | Show active permits and approval bottlenecks |
+| `/approved` | List approved permits with instant cached PDF download buttons |
+| `/check` | Trigger an immediate live scan (queued FIFO if busy) |
+| `/settings` | Open Settings (Users, K3 Licenses, EN/ID language toggle, Help) |
 | `/users` | List monitored accounts (plus encrypted Add/Remove User wizard) |
-| `/check` | Trigger an immediate live scan |
-| `/watch` | Manage watch URLs |
-| `/find` | Search tracked permits |
-| `/pdf` | Fetch or resend a cached permit PDF (with `refresh` option) |
+| `/license` | View, add, update, or remove K3 license expiry reminders (`M-6`/`M-4`/`M-3`/Expired) |
+| `/lang en\|id` | Switch bot and notification language globally |
+| `/watch <form/url>` | Track a specific permit number or Inspekta URL |
+| `/find <keyword>` | Search tracked permits |
+| `/pdf <form no.>` | Fetch or resend a cached permit PDF (add `refresh` to re-fetch) |
 | `/cancel` | Cancel the current interactive prompt/wizard |
 | `/chatid` | Display the current Telegram chat ID |
 
@@ -93,6 +104,8 @@ systemctl --user start lightpanda.service pln-permit-monitor.timer pln-permit-bo
 - `max_concurrent_accounts`: `1` for Lightpanda, or `>= 1` for Chromium
 - `lookback_days`: how many days back to scan
 - `max_scan_pages`: maximum pagination depth per account
+- `lang`: `"en"` (default) or `"id"` — shared language for bot menus and notifications
+- `licenses`: list of K3 license reminders (`id`, `label`, `license_name`, `expires`, `notified`)
 - `encrypted_accounts`: encrypted account store managed by the bot
 
 ## Security Notes
